@@ -1,0 +1,61 @@
+/* Clickable controls use colour feedback and keep their original geometry. */
+.themed :is(button, .select-option, .appearance-panel summary, a[href]) {
+  transition: background-color var(--control-duration, .18s) ease,
+    color var(--control-duration, .18s) ease, border-color var(--control-duration, .18s) ease;
+}
+
+.themed .primary-button {
+  --button-hover-background: color-mix(in srgb, var(--accent) 85%, var(--ink));
+}
+.themed :is(.secondary-button, .select-trigger) {
+  --button-hover-background: rgb(var(--card));
+}
+.themed .close-window { --button-hover-background: #b54141; }
+
+/* Tabs share the selected underline shape, with mint reserved for hover. */
+.themed .banner-tabs > button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 3px;
+  background: transparent;
+  transition: background-color var(--control-duration, .18s) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .themed button:enabled:not(:where(.banner-tabs > button, .home-game-heading button, .active, .selected, [aria-pressed="true"], [aria-disabled="true"])):hover,
+  .themed .appearance-panel summary:hover {
+    background: var(--button-hover-background, rgb(var(--line) / .14));
+  }
+
+  .themed .banner-tabs > button:enabled:not(.active):hover::after {
+    background: var(--mint);
+  }
+
+  /* The image fills the card; change only its caption background. */
+  .themed .pixiv-gallery-card:enabled:hover > span {
+    background-color: rgb(var(--line) / .16);
+  }
+
+  .themed a[href]:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.themed .pixiv-gallery-card > span {
+  transition: background-color var(--control-duration, .18s) ease;
+}
+.themed :is(.appearance-panel summary, a[href]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .themed { --control-duration: 0s; }
+  .themed .select-trigger > svg { transition: none; }
+}

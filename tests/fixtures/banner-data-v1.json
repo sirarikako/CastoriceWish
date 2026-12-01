@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "game": "genshin",
+  "generatedAt": "2026-10-16T18:00:00+08:00",
+  "banners": [{
+    "id": "gi-000042",
+    "gameVersion": "月之一",
+    "phase": 2,
+    "category": "character",
+    "poolType": "character_event_2",
+    "names": { "zh-CN": "合成完整卡池", "en-US": "Synthetic banner" },
+    "gachaTypes": { "raw": ["400"], "uigf": ["301"] },
+    "featured": {
+      "fiveStar": [{ "itemId": "10000022", "type": "character", "names": { "zh-CN": "合成五星", "en-US": "Synthetic five" } }],
+      "fourStar": [{ "itemId": null, "type": "character", "names": { "zh-CN": "合成四星（ID未知）" } }]
+    },
+    "regions": [
+      { "server": "cn_official", "startAt": "2026-10-01T10:00:00+08:00", "endAt": "2026-10-21T18:00:00+08:00" },
+      { "server": "america", "startAt": "2026-10-01T23:00:00+08:00", "endAt": "2026-10-22T07:00:00+08:00" }
+    ],
+    "images": { "zh-CN": "https://example.com/synthetic.png" },
+    "sources": [
+      { "provider": "synthetic", "externalId": "source-42", "url": "https://example.com/evidence" },
+      { "provider": "manual" }
+    ]
+  }]
+}

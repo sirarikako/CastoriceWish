@@ -1,0 +1,25 @@
+{
+  "protocolVersion": 1,
+  "currentVersion": "0.3.5",
+  "targetVersion": "0.3.6",
+  "originalExe": "D:\\Apps\\CastoriceWish\\CastoriceWish-Portable.exe",
+  "stagedExe": "D:\\UpdateCache\\CastoriceWish-0.3.6.exe",
+  "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "process": {
+    "pid": 1234,
+    "creationTime": "134373024000000000"
+  },
+  "restart": true,
+  "authorization": {
+    "payload": {
+      "product": "CastoriceWish",
+      "platform": "windows-x86_64",
+      "channel": "production",
+      "currentVersion": "0.3.5",
+      "targetVersion": "0.3.6",
+      "currentSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "targetSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "targetSize": 12345678
+    }
+  }
+}

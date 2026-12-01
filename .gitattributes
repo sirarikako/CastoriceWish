@@ -1,0 +1,2 @@
+# The reviewed archive digest must survive a Windows checkout unchanged.
+licenses/** text eol=lf

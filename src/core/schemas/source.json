@@ -1,0 +1,9 @@
+{
+  "repository": "sirarikako/PolyxiaBannerData",
+  "commit": "e9dbd375a7075905cde68720deac172ef9f103c9",
+  "verifiedAt": "2026-10-16",
+  "files": {
+    "schemas/public/v1/banner-data.schema.json": "94c818b544bb700d6c89069e1d9b0d7bdb92bb0d61478b61c4ba3819d9d56715",
+    "schemas/public/v1/manifest.schema.json": "1dba5393aed47d8f1d26100d4d9ff0150e0ba2154f11363cd726ac1dddbb06de"
+  }
+}

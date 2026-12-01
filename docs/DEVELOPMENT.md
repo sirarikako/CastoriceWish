@@ -1,0 +1,98 @@
+# 开发、验证与发行
+
+环境准备见 [ENVIRONMENT.md](ENVIRONMENT.md)，模块和数据约束见 [ARCHITECTURE.md](ARCHITECTURE.md)。命令均从仓库根目录执行。
+
+## 日常验证
+
+```powershell
+npm test
+npm run build
+npm run verify
+```
+
+`verify` 包含 TypeScript 测试、前端构建、主程序 Rust 测试、格式检查和 Clippy；更新助手另行检查：
+
+```powershell
+cargo test --locked --manifest-path updater/Cargo.toml
+cargo test --locked --manifest-path updater/Cargo.toml --features test-trust
+cargo fmt --manifest-path updater/Cargo.toml --check
+cargo clippy --locked --manifest-path updater/Cargo.toml --all-targets -- -D warnings
+```
+
+画廊 UI 回归使用 `npm run test:pixiv:ui`。Windows 使用项目工具目录中的 Edge WebDriver，Linux 由 WebdriverIO 配置 Chrome 和驱动。自动测试使用合成档案、模拟 HTTP 和隔离目录；测试通过不代表真实账号、实际网络、游戏帧率或所有硬件已经验收。
+
+主程序与助手共用 `public/castorice-buns-icon-simple.png`／`.ico`。涉及图标引用或构建监听时，复用助手 `first_frame`、`startup` 测试，实际确认图像透明度、窗口图标及启动关闭；再在隔离源码副本分别修改 PNG、ICO，核对助手重建、主程序重新嵌入的字节与摘要，并恢复资源。无改动构建应继续命中缓存；不要为此新增同步副本或只检查路径字符串的测试。运行证据保留在 `.qa/`。
+
+## 桌面与实机验收
+
+```powershell
+npm run test:desktop -- --exe release/CastoriceWish-Portable.exe
+npm run test:desktop:regression
+```
+
+桌面测试将 EXE 复制到独立 `.qa/` 目录，原始结果、截图和驱动日志保留在运行目录。交互回归需要系统选图、窗口恢复和关闭等人工操作，不能用页面截图代替全部原生验收。
+
+最终发行 EXE 应实际确认首次启动、读取/导入、保存后重启、异常提示及正常退出。涉及更新时还须确认原名替换、重启、失败恢复和临时文件清理，始终保护 `CastoriceWish_Data`。
+
+实机验收人在自有测试环境中完成以下项目，记录 EXE 摘要、Windows/游戏版本、显示缩放、执行项和结果：
+
+- 先导出记录并备份数据目录；导入后核对游戏、账号、长 ID、服务器时间、重复导入去重和全量导出范围。
+- 真实读取时核对成功结果；取消、失效授权或网络失败后已有档案仍有效。不要在日志或截图中保存授权链接、Token 或真实档案。
+- GitHub 备份使用自己的专用私有仓库；核对上传、恢复预览、原档案备份和失败保护，不复用他人凭据。
+- 星铁 FPS 配置在退出游戏后操作，保留原始备份，实际进入游戏观察帧率并核对恢复。配置值为 120 不等于实测达到 120 FPS。
+
+## 生成发行包
+
+```powershell
+. .\scripts\dev-env.ps1
+npm run dist
+node tests/verify-portable-release.mjs
+```
+
+打包前检查 [许可证归档](../licenses/README.md)。脚本按 `package.json`、已有产物和 [RELEASES.json](RELEASES.json) 的最高版本选择新版本，同步 npm/Cargo/Tauri/PE 版本；每次发行尝试递增版本，不使用强制版本参数重用旧版。
+
+脚本重新获取并校验完整的 PolyxiaBannerData v1 manifest 和双游戏数据，嵌入离线快照，记录来源、生成时间和摘要。产物先在独立暂存目录验证，再写入 `release/`：固定文件名的 EXE、ZIP、中文说明、许可、内部清单和 SHA-256。主程序自动构建并嵌入助手，不另外交付 Setup。
+
+`npm run dist:update-test` 同样会递增版本；产物位于 `release-update-test/<版本>/`，使用独立数据目录并禁用正式下载安装，只用于隔离验收。不能以测试包替代正式发行包。
+
+## 最终产物验收记录
+
+验收报告保存在被忽略的 `.qa/release-acceptance/`，不作为源码文档提交。发布器只接受与当前正式包版本和 EXE/ZIP 摘要一致、桌面验收通过的记录。根据实际运行的 `results.json` 与最终产物整理为以下结构；示意值不是通过证据：
+
+```json
+{
+  "version": "<本次版本>",
+  "executable": { "sha256": "<最终 EXE 的 SHA-256>" },
+  "archive": { "sha256": "<最终本地 ZIP 的 SHA-256>" },
+  "validation": {
+    "desktop": {
+      "passed": true,
+      "exeSha256": "<实际验收 EXE 的 SHA-256>",
+      "uiVersion": "v<本次版本>",
+      "checks": [{ "name": "<实际执行项>", "passed": true }]
+    }
+  }
+}
+```
+
+未执行、失败或跳过的项目不能登记为通过。原始运行证据继续保留在 `.qa/`；发布前还须有 `docs/RELEASES.json` 中对应正式包的成功登记。新工作区不包含旧运行资料，不能借旧版本的记录放行新包。
+
+## 发布
+
+```powershell
+npm run release:publish -- --check
+```
+
+预检不会上传、打包或执行测试。脚本校对版本、实际 PE、EXE/ZIP 字节、校验文件、发行登记和桌面验收记录，并生成临时公开附件。原始发行文件保持，公开 ZIP 去除内部 `release-manifest.json` 和私有清单信息，保留许可原文。
+
+维护者明确决定上传后，先用 `gh auth login --hostname github.com` 登录具备目标仓库权限的账号，再执行：
+
+```powershell
+npm run release:publish -- --publish
+```
+
+目标固定为 `sirarikako/CastoriceWish.Releases`。脚本拒绝同名 Tag/Release，创建 Draft，回下载校验附件；不会自动公开或设为 Latest。发布者在复核后决定正式发布，并同步官方 Pages 备用 `update.json`，核对公开附件摘要。不要为本地构建修改正式更新来源或签名策略；当前策略见 [更新协议](../updater/PROTOCOL.md)。
+
+## 源码与运行资料
+
+源码仓库只保留当前代码、文档和许可。打包/验收输出、截图、用户数据、凭据及构建产物保存在被忽略的目录；不为每个版本新增文档。迁移到新公开仓库时使用复核后的最新文件集，保留最高版本，旧尝试列表和旧 Git 历史不随源码迁移。

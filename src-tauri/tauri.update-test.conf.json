@@ -1,0 +1,7 @@
+{
+  "identifier": "local.castoricewish.v2.update-test",
+  "build": {
+    "beforeBuildCommand": "npm run build:update-test",
+    "frontendDist": "../.qa/update-test/frontend"
+  }
+}

@@ -1,0 +1,7 @@
+[
+  { "id": "canvas", "name": "蝶影画布", "description": "仅抽卡区 · 紫灰卡片，保留清爽导航", "opacity": 72, "appearance": { "scope": "records", "palette": "violet", "panelOpacity": 30, "cardOpacity": 82, "blur": 0, "positionX": 50, "positionY": 42 } },
+  { "id": "glass", "name": "暮紫玻璃", "description": "全界面 · 透出原画，柔和的深紫层次", "opacity": 65, "appearance": { "scope": "full", "palette": "violet", "panelOpacity": 48, "cardOpacity": 70, "blur": 2, "positionX": 50, "positionY": 50 } },
+  { "id": "sakura", "name": "樱雾来信", "description": "全界面 · 奶白玻璃与豆沙粉点缀", "opacity": 72, "appearance": { "scope": "full", "palette": "rose", "panelOpacity": 64, "cardOpacity": 82, "blur": 1, "positionX": 50, "positionY": 50 } },
+  { "id": "banner", "name": "花间序章", "description": "顶部横幅 · 人物在右，数据保持清晰", "opacity": 100, "appearance": { "scope": "header", "palette": "violet", "panelOpacity": 94, "cardOpacity": 92, "blur": 0, "positionX": 72, "positionY": 35 } },
+  { "id": "gallery", "name": "月下留白", "description": "右侧画廊 · 为人物留出完整的空间", "opacity": 90, "appearance": { "scope": "side", "palette": "midnight", "panelOpacity": 86, "cardOpacity": 90, "blur": 0, "positionX": 78, "positionY": 50 } }
+]

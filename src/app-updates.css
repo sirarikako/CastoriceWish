@@ -1,0 +1,23 @@
+/* Keep controls at their existing sizes; the breadcrumb yields space first. */
+.titlebar>.breadcrumb{min-width:0;overflow:hidden;white-space:nowrap}
+.titlebar>.breadcrumb>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.titlebar>.window-actions{flex-shrink:0}
+.window-actions>.app-update-hint{display:flex;width:auto;max-width:210px;gap:6px;padding:0 12px;color:var(--accent);font-size:11px;white-space:nowrap}
+.app-update-hint>svg{flex-shrink:0}.app-update-hint>span{overflow:hidden;text-overflow:ellipsis}
+.window-actions>.app-update-hint:enabled:hover{color:var(--accent);background:rgb(var(--line)/.12)}
+.app-update-result{display:grid;gap:8px;color:var(--secondary);font-size:12px;line-height:1.7}
+.app-update-result:not(:empty){margin-top:12px}
+.app-update-reopen{color:var(--accent);text-align:left;justify-self:start}
+.app-release-details{margin-top:16px;color:var(--secondary);font-size:12px;line-height:1.8;min-width:0}
+.app-release-versions{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--muted)}
+.app-release-versions>span{color:var(--accent)}
+.app-release-details h3{font-size:13px;margin:14px 0 8px;color:var(--ink)}
+.app-release-notes{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;margin-bottom:18px}
+.app-update-dialog{margin:auto;max-width:calc(100vw - 32px);max-height:calc(100vh - 40px);overflow:auto;color:var(--ink);background:rgb(var(--surface));border-color:var(--border)}
+.app-update-dialog::backdrop{background:#060b14aa;backdrop-filter:blur(5px)}
+.app-update-dialog .setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.app-update-progress{margin:12px 0}.app-update-progress progress{width:100%;height:9px;accent-color:var(--accent)}
+.app-update-error{color:var(--accent);overflow-wrap:anywhere}.app-update-install-question{color:var(--ink)}
+.app-update-label{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.app-update-label>.app-update-github{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-size:12px;white-space:nowrap}
+@media(max-width:980px){.window-actions>.app-update-hint{max-width:170px;padding:0 8px}.titlebar>.breadcrumb{gap:5px}}

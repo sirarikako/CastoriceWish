@@ -1,0 +1,44 @@
+/** Verify an existing final portable package; never rebuild or modify it. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import JSZip from 'jszip';
+
+const root = path.resolve(import.meta.dirname, '..'), release = path.resolve(process.argv[2] || path.join(root, 'release'));
+const json = async file => JSON.parse(await fs.readFile(file, 'utf8'));
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const manifest = await json(path.join(release, 'release-manifest.json'));
+const pkg = await json(path.join(root, 'package.json')), lock = await json(path.join(root, 'package-lock.json'));
+assert.equal(manifest.version, pkg.version); assert.equal(lock.version, pkg.version); assert.equal(lock.packages[''].version, pkg.version);
+for (const file of ['src-tauri/Cargo.toml', 'updater/Cargo.toml']) assert.equal(/^version = "([^"]+)"/m.exec(await fs.readFile(path.join(root, file), 'utf8'))[1], pkg.version);
+assert.equal((await json(path.join(root, 'src-tauri/tauri.conf.json'))).version, '../package.json');
+const exe = await fs.readFile(path.join(release, 'CastoriceWish-Portable.exe')), archive = await fs.readFile(path.join(release, 'CastoriceWish-Portable.zip'));
+assert.equal(manifest.executable.name, 'CastoriceWish-Portable.exe'); assert.equal(manifest.executable.productVersion, pkg.version);
+assert.equal(manifest.executable.sha256, hash(exe)); assert.equal(manifest.archive.sha256, hash(archive));
+assert.equal(manifest.executable.bytes, exe.length); assert.equal(manifest.archive.bytes, archive.length);
+const zip = await JSZip.loadAsync(archive, { checkCRC32: true });
+assert.deepEqual(Object.keys(zip.files).sort(), ['CastoriceWish-Portable.exe', 'SHA256SUMS.txt', 'release-manifest.json', '使用说明.txt', '资源许可.txt'].sort());
+assert.deepEqual(await zip.file('CastoriceWish-Portable.exe').async('nodebuffer'), exe);
+assert.equal((await zip.file('SHA256SUMS.txt').async('string')).trim(), hash(exe) + '  CastoriceWish-Portable.exe');
+const inner = JSON.parse(await zip.file('release-manifest.json').async('string'));
+assert.deepEqual(inner.executable, manifest.executable); assert.deepEqual(inner.bannerSnapshot, manifest.bannerSnapshot);
+for (const name of ['使用说明.txt', '资源许可.txt']) assert.deepEqual(await zip.file(name).async('nodebuffer'), await fs.readFile(path.join(release, name)));
+const notes = await fs.readFile(path.join(release, '使用说明.txt'), 'utf8'); assert.ok(notes.includes('v' + pkg.version)); assert.ok(notes.includes('程序安装更新不保留缓存'));
+const sums = await fs.readFile(path.join(release, 'SHA256SUMS.txt'), 'utf8');
+assert.ok(sums.includes(`${hash(exe)}  CastoriceWish-Portable.exe`)); assert.ok(sums.includes(`${hash(archive)}  CastoriceWish-Portable.zip`));
+for (const file of manifest.sourceFiles) assert.equal(hash(await fs.readFile(path.join(root, file.path))), file.sha256, file.path);
+const snapshot = await json(path.join(root, 'src/core/builtin-v1.json'));
+const attempt = (await json(path.join(root, 'docs/RELEASES.json'))).attempts.findLast(a => a.version === pkg.version);
+assert.ok(Date.parse(snapshot.fetchedAt) >= Date.parse(attempt.startedAt)); assert.deepEqual(snapshot.manifest, manifest.bannerSnapshot.manifest);
+for (const game of ['genshin', 'starrail']) assert.equal(hash(snapshot.files[game]), snapshot.manifest.games[game].sha256);
+const response = await fetch(snapshot.manifestUrl, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
+assert.equal(response.status, 200); const liveBytes = Buffer.from(await response.arrayBuffer());
+assert.deepEqual(JSON.parse(liveBytes), snapshot.manifest);
+const helper = await fs.readFile(path.join(root, '.qa/embedded-updater-target/x86_64-pc-windows-msvc/release/CastoriceWish-Updater.exe'));
+assert.equal(hash(helper), manifest.updater.sha256); assert.ok(exe.includes(helper)); assert.equal(manifest.updater.version, pkg.version);
+const output = path.join(root, '.qa', 'verify-portable-' + pkg.version); await fs.mkdir(output, { recursive: true });
+const result = { version: pkg.version, passed: true, executable: manifest.executable, archive: manifest.archive, checkedSourceFiles: manifest.sourceFiles.length, sourceTreeSha256: manifest.sourceTreeSha256,
+  bannerSnapshot: manifest.bannerSnapshot, upstreamManifestSha256: hash(liveBytes), upstreamRecheckedAt: new Date().toISOString(), zipCrcAndContents: true, noSetupOrData: true, checksums: true, helperEmbedded: true };
+await fs.writeFile(path.join(output, 'result.json'), JSON.stringify(result, null, 2) + '\n');
+console.log(JSON.stringify({ version: result.version, passed: result.passed, sha256: hash(exe), checkedSourceFiles: result.checkedSourceFiles, result: path.join(output, 'result.json') }));

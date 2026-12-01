@@ -1,0 +1,25 @@
+{
+  "provider": "EnkaNetwork/API-docs",
+  "commit": "88fc20697fda924430943434c11e0c45eb39509f",
+  "checkedAt": "2026-10-16",
+  "characters": 98,
+  "lightCones": 170,
+  "files": [
+    {
+      "name": "avatars.json",
+      "url": "https://raw.githubusercontent.com/EnkaNetwork/API-docs/88fc20697fda924430943434c11e0c45eb39509f/store/hsr/avatars.json",
+      "sha256": "faab7f8f45795c7efa6575296faebcf6be089fc6d38fde984a0b1f3500818b66"
+    },
+    {
+      "name": "weapons.json",
+      "url": "https://raw.githubusercontent.com/EnkaNetwork/API-docs/88fc20697fda924430943434c11e0c45eb39509f/store/hsr/weapons.json",
+      "sha256": "ab5bcfee097065f431d69bd8f35f0211766ef388b3a63fa6d1722d3bbbb0eda8"
+    },
+    {
+      "name": "hsr.json",
+      "url": "https://raw.githubusercontent.com/EnkaNetwork/API-docs/88fc20697fda924430943434c11e0c45eb39509f/store/hsr/hsr.json",
+      "sha256": "cd72c7d7fdb664d666ce04814505741ca023ffe0347c4f8f3f7883c48a3cfc88"
+    }
+  ],
+  "bundledIcons": 0
+}

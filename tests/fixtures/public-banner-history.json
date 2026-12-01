@@ -1,0 +1,558 @@
+[
+  {
+    "id": "v1:gi-000042:cn_official",
+    "game": "genshin",
+    "name": "合成完整卡池",
+    "gachaType": "400",
+    "region": "cn_official",
+    "timezone": 8,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "",
+    "notes": "public/v1 · gi-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "gi-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event_2",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "400"
+        ],
+        "uigf": [
+          "301"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ]
+    },
+    "gameVersion": "月之一"
+  },
+  {
+    "id": "v1:gi-000042:america",
+    "game": "genshin",
+    "name": "合成完整卡池",
+    "gachaType": "400",
+    "region": "america",
+    "timezone": -5,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "",
+    "notes": "public/v1 · gi-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "gi-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event_2",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "400"
+        ],
+        "uigf": [
+          "301"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ]
+    },
+    "gameVersion": "月之一"
+  },
+  {
+    "id": "v1:hsr-000042:cn_official:2001",
+    "game": "starrail",
+    "name": "合成完整卡池",
+    "gachaType": "11",
+    "region": "cn_official",
+    "timezone": 8,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "2001",
+    "notes": "public/v1 · hsr-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "hsr-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "11"
+        ],
+        "uigf": [
+          "11"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ],
+      "gachaIds": [
+        "2001",
+        "2002"
+      ]
+    },
+    "gameVersion": "月之一"
+  },
+  {
+    "id": "v1:hsr-000042:cn_official:2002",
+    "game": "starrail",
+    "name": "合成完整卡池",
+    "gachaType": "11",
+    "region": "cn_official",
+    "timezone": 8,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "2002",
+    "notes": "public/v1 · hsr-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "hsr-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "11"
+        ],
+        "uigf": [
+          "11"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ],
+      "gachaIds": [
+        "2001",
+        "2002"
+      ]
+    },
+    "gameVersion": "月之一"
+  },
+  {
+    "id": "v1:hsr-000042:america:2001",
+    "game": "starrail",
+    "name": "合成完整卡池",
+    "gachaType": "11",
+    "region": "america",
+    "timezone": -5,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "2001",
+    "notes": "public/v1 · hsr-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "hsr-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "11"
+        ],
+        "uigf": [
+          "11"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ],
+      "gachaIds": [
+        "2001",
+        "2002"
+      ]
+    },
+    "gameVersion": "月之一"
+  },
+  {
+    "id": "v1:hsr-000042:america:2002",
+    "game": "starrail",
+    "name": "合成完整卡池",
+    "gachaType": "11",
+    "region": "america",
+    "timezone": -5,
+    "start": "2026-10-01 10:00:00",
+    "end": "2026-10-21 17:59:59",
+    "precision": "exact",
+    "complete": true,
+    "enabled": true,
+    "up5": [
+      {
+        "id": "10000022",
+        "name": "合成五星"
+      }
+    ],
+    "source": "network",
+    "sourceUrl": "https://example.com/evidence",
+    "updatedAt": "2026-10-16T18:00:00+08:00",
+    "gachaId": "2002",
+    "notes": "public/v1 · hsr-000042 · 月之一 · 2期；各服务器独立排期；结束边界已转换为最后一秒。",
+    "publicData": {
+      "id": "hsr-000042",
+      "gameVersion": "月之一",
+      "phase": 2,
+      "category": "character",
+      "poolType": "character_event",
+      "names": {
+        "zh-CN": "合成完整卡池",
+        "en-US": "Synthetic banner"
+      },
+      "gachaTypes": {
+        "raw": [
+          "11"
+        ],
+        "uigf": [
+          "11"
+        ]
+      },
+      "featured": {
+        "fiveStar": [
+          {
+            "itemId": "10000022",
+            "type": "character",
+            "names": {
+              "zh-CN": "合成五星",
+              "en-US": "Synthetic five"
+            }
+          }
+        ],
+        "fourStar": [
+          {
+            "itemId": null,
+            "type": "character",
+            "names": {
+              "zh-CN": "合成四星（ID未知）"
+            }
+          }
+        ]
+      },
+      "regions": [
+        {
+          "server": "cn_official",
+          "startAt": "2026-10-01T10:00:00+08:00",
+          "endAt": "2026-10-21T18:00:00+08:00"
+        },
+        {
+          "server": "america",
+          "startAt": "2026-10-01T23:00:00+08:00",
+          "endAt": "2026-10-22T07:00:00+08:00"
+        }
+      ],
+      "images": {
+        "zh-CN": "https://example.com/synthetic.png"
+      },
+      "sources": [
+        {
+          "provider": "synthetic",
+          "externalId": "source-42",
+          "url": "https://example.com/evidence"
+        },
+        {
+          "provider": "manual"
+        }
+      ],
+      "gachaIds": [
+        "2001",
+        "2002"
+      ]
+    },
+    "gameVersion": "月之一"
+  }
+]
