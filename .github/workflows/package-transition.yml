@@ -1,0 +1,108 @@
+name: Package CastoriceWish v0.3.38 bridge
+
+on:
+  push:
+    branches: [ops/package-v0.3.38-bridge]
+    paths: ['.github/workflows/package-transition.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-v0.3.38-bridge
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: '1.99.0'
+      SOURCE_COMMIT: '1febfa2762808a9edc76da12d546d425b4aaf8e4'
+      RELEASE_VERSION: '0.3.38'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '${{ env.SOURCE_COMMIT }}'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Prepare MSVC toolchain and project dependencies
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed' }
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT) { throw 'Unexpected build source' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:RELEASE_VERSION) {
+            throw 'Unexpected source version'
+          }
+      - name: Build the formal portable package
+        run: |
+          . .\scripts\dev-env.ps1
+          Get-Command cl.exe,rc.exe -ErrorAction Stop | Out-Null
+          npm run dist
+          if ($LASTEXITCODE -ne 0) { throw 'Formal packaging failed' }
+          $manifest = Get-Content 'release/release-manifest.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $env:RELEASE_VERSION -or $manifest.sourceCommit -ne $env:SOURCE_COMMIT) {
+            throw 'Packaged version or source commit mismatch'
+          }
+      - name: Verify the final package and embedded assets
+        run: node tests/verify-portable-release.mjs
+      - name: Run isolated production EXE desktop acceptance
+        timeout-minutes: 6
+        run: |
+          node --import tsx tests/app-update-production.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Production EXE desktop acceptance failed' }
+          $manifest = Get-Content 'release/release-manifest.json' -Raw | ConvertFrom-Json
+          $desktop = Get-ChildItem '.qa/p4-production-*/result.json' -File | Select-Object -First 1 | Get-Content -Raw | ConvertFrom-Json
+          if ($desktop.passed -ne $true -or $desktop.exitCode -ne 0 -or $desktop.exeSha256 -ne $manifest.executable.sha256 -or
+              $desktop.version -ne $manifest.version -or $desktop.checks.Count -lt 4 -or ($desktop.checks | Where-Object passed -ne $true)) {
+            throw 'Production desktop result is incomplete'
+          }
+          New-Item -ItemType Directory -Path '.qa/release-acceptance' -Force | Out-Null
+          $record = @{
+            version = $manifest.version
+            executable = @{ sha256 = $manifest.executable.sha256 }
+            archive = @{ sha256 = $manifest.archive.sha256 }
+            validation = @{
+              desktop = @{
+                passed = $true
+                exeSha256 = $desktop.exeSha256
+                uiVersion = ('v' + $desktop.version)
+                checks = $desktop.checks
+              }
+            }
+          }
+          $record | ConvertTo-Json -Depth 10 | Set-Content '.qa/release-acceptance/run.json' -Encoding utf8
+      - name: Export release assets for both repositories
+        run: |
+          npm run release:publish -- --prepare-bridge
+          if ($LASTEXITCODE -ne 0) { throw 'Bridge asset preparation failed' }
+          $bridge = Get-ChildItem '.qa' -Directory -Filter 'release-bridge-*'
+          if (@($bridge).Count -ne 1) { throw 'Unexpected bridge output directories' }
+          $output = '.qa/formal-bridge-delivery'
+          New-Item -ItemType Directory -Path $output | Out-Null
+          Copy-Item -LiteralPath (Join-Path $bridge.FullName 'current'),(Join-Path $bridge.FullName 'legacy') -Destination $output -Recurse
+          Copy-Item -LiteralPath '.qa/release-acceptance/run.json' -Destination (Join-Path $output 'acceptance.json')
+          $current = Get-Content (Join-Path $output 'current/update.json') -Raw | ConvertFrom-Json
+          $legacy = Get-Content (Join-Path $output 'legacy/update.json') -Raw | ConvertFrom-Json
+          if ($current.version -ne $env:RELEASE_VERSION -or $legacy.version -ne $env:RELEASE_VERSION -or
+              $current.repository -ne 'sirarikako/CastoriceWish' -or $legacy.repository -ne 'sirarikako/CastoriceWish.Releases') {
+            throw 'Repository-specific update manifest mismatch'
+          }
+          foreach ($path in @('CastoriceWish-Portable.exe','CastoriceWish-Portable.zip','SHA256SUMS.txt')) {
+            $currentSha = (Get-FileHash (Join-Path $output "current/$path") -Algorithm SHA256).Hash
+            $legacySha = (Get-FileHash (Join-Path $output "legacy/$path") -Algorithm SHA256).Hash
+            if ($currentSha -ne $legacySha) { throw "Bridge asset mismatch: $path" }
+            Write-Output "$path $currentSha"
+          }
+      - name: Upload verified formal Release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: CastoriceWish-v0.3.38-bridge-release-assets
+          path: .qa/formal-bridge-delivery/
+          if-no-files-found: error
+          retention-days: 14
