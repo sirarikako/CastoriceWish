@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { constants } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -8,7 +9,8 @@ import JSZip from 'jszip';
 import { verifySignedRelease, readReleaseTrust } from './sign-app-update.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = 'sirarikako/CastoriceWish.Releases';
+const REPO = 'sirarikako/CastoriceWish';
+const LEGACY_REPO = 'sirarikako/CastoriceWish.Releases';
 const EXE = 'CastoriceWish-Portable.exe';
 const ZIP = 'CastoriceWish-Portable.zip';
 const HASHES = 'SHA256SUMS.txt';
@@ -115,7 +117,7 @@ export async function inspectRelease({ projectRoot = root, releaseDir = path.joi
     verifySignedRelease(signed,exe,pkg.version,policy.trust,policy.helperTrust);
     originalHashes['app-update.signed.json'] = hash(await fs.readFile(path.join(releaseDir,'app-update.signed.json')));
   }
-  return { version: pkg.version, tag: 'v'+pkg.version, sourceDirectory: releaseDir, originalHashes, exe, archive, signed };
+  return { version: pkg.version, tag: 'v'+pkg.version, sourceDirectory: releaseDir, sourceCommit: m.sourceCommit, originalHashes, exe, archive, signed };
 }
 
 /** Repackage only the already-verified archive, removing the private source inventory.
@@ -157,6 +159,15 @@ export async function makePublicAssets(meta, targetDirectory) {
   return { tag: meta.tag, directory: targetDirectory, update, signed:meta.signed };
 }
 
+async function makeLegacyBridgeAssets(prepared, directory) {
+  await fs.mkdir(directory);
+  for (const name of [EXE, ZIP, HASHES]) {
+    await fs.copyFile(path.join(prepared.directory, name), path.join(directory, name), constants.COPYFILE_EXCL);
+  }
+  const update = { ...prepared.update, repository: LEGACY_REPO };
+  await fs.writeFile(path.join(directory, 'update.json'), JSON.stringify(update, null, 2)+'\n', { flag: 'wx' });
+}
+
 export function runGh(args, execute = execFileSync) {
   const env = { ...process.env, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' };
   delete env.GH_DEBUG;
@@ -173,8 +184,9 @@ export function runGh(args, execute = execFileSync) {
 function missing(error) {
   return error.statusCode === 404;
 }
-export function preflightRemote(run, tag) {
+export function preflightRemote(run, tag, sourceCommit) {
   assert(/^v\d+\.\d+\.\d+$/.test(tag), 'Tag 格式不正确');
+  assert(typeof sourceCommit === 'string' && /^[a-f0-9]{40}$/.test(sourceCommit), '缺少正式包来源提交');
   run(['auth', 'status', '--active', '--hostname', 'github.com']);
   const repo = JSON.parse(run(['api', 'repos/'+REPO]));
   assert(repo.full_name === REPO && repo.private === false && repo.permissions?.push === true && !repo.archived, '目标仓库不是预期公开仓库，或没有 Release 写权限');
@@ -186,9 +198,14 @@ export function preflightRemote(run, tag) {
   const pages = JSON.parse(run(['api', 'repos/'+REPO+'/releases?per_page=100', '--paginate', '--slurp']));
   assert(Array.isArray(pages) && pages.every(Array.isArray), '远端发行列表无效');
   assert(!pages.flat().some(release => release.tag_name === tag), '已有同名 Release，禁止覆盖：'+tag);
-  const target = JSON.parse(run(['api', 'repos/'+REPO+'/commits/'+encodeURIComponent(repo.default_branch)])).sha;
-  assert(/^[a-f0-9]{40}$/.test(target), '公开发行仓库目标提交无效');
-  return target;
+  const branch = encodeURIComponent(repo.default_branch);
+  const mergeBase = run(['api', `repos/${REPO}/compare/${sourceCommit}...${branch}`, '--jq', '.merge_base_commit.sha']).trim();
+  assert(mergeBase === sourceCommit, '正式包来源提交未合并到公开仓库的默认分支');
+  const remotePackage = JSON.parse(run(['api', `repos/${REPO}/contents/package.json?ref=${sourceCommit}`]));
+  assert(remotePackage.encoding === 'base64', '无法核对来源提交的项目版本');
+  const sourcePackage = JSON.parse(Buffer.from(remotePackage.content, 'base64').toString('utf8'));
+  assert(`v${sourcePackage.version}` === tag, '来源提交的项目版本与发行包不一致');
+  return sourceCommit;
 }
 export function createDraft(run, meta) {
   const names = [EXE, ZIP, HASHES, 'update.json', ...(meta.signed ? ['app-update.signed.json'] : [])].map(name => path.join(meta.directory, name));
@@ -236,24 +253,36 @@ export async function verifyDraft(run, meta) {
 }
 
 export async function runPublication({ args = process.argv.slice(2), run = runGh, projectRoot = root, inspectPe, tempRoot = os.tmpdir() } = {}) {
-  assert(args.length <= 1 && (args.length === 0 || args[0] === '--check' || args[0] === '--publish'), '参数不正确');
+  assert(args.length <= 1 && (args.length === 0 || ['--check', '--publish', '--prepare-bridge'].includes(args[0])), '参数不正确');
+  const bridge = args[0] === '--prepare-bridge';
   const meta = await inspectRelease({ projectRoot, inspectPe });
   console.log('本地发行文件预检通过：'+meta.tag+' → '+REPO);
-  const stage = await fs.mkdtemp(path.join(tempRoot, 'castorice-public-release-'));
+  assert(!bridge || !meta.signed, '旧发行库过渡清单仅适用于当前未启用验签的发行包');
+  const stagingRoot = bridge ? path.join(projectRoot, '.qa') : tempRoot;
+  const stage = await fs.mkdtemp(path.join(stagingRoot, bridge ? 'release-bridge-' : 'castorice-public-release-'));
+  let keep = false;
   try {
-    const prepared = await makePublicAssets(meta, stage);
+    const prepared = await makePublicAssets(meta, bridge ? path.join(stage, 'current') : stage);
     console.log('公开 ZIP 及 update.json 校验通过：'+JSON.stringify(prepared.update.assets));
+    if (bridge) {
+      const legacy = path.join(stage, 'legacy');
+      await makeLegacyBridgeAssets(prepared, legacy);
+      keep = true;
+      console.log('过渡版附件已生成，未上传：'+stage);
+      return { tag: meta.tag, current: prepared.directory, legacy };
+    }
     if (!args.includes('--publish')) { console.log('仅验证，不上传。使用 npm run release:publish -- --publish 创建 Draft。'); return prepared.update; }
-    prepared.target = preflightRemote(run, meta.tag);
+    prepared.target = preflightRemote(run, meta.tag, meta.sourceCommit);
     createDraft(run, prepared);
     const verified = await verifyDraft(run, prepared);
     console.log('Draft 已重新下载并核验：'+verified.url);
     return verified;
   } catch (error) {
     // Uploads are not atomic. Never delete or overwrite a possibly existing Draft.
+    if (bridge) throw error;
     throw new Error(error.message+'；如已创建部分 Draft，请到目标仓库手工核对，脚本不会覆盖或自动删除。');
   } finally {
-    await fs.rm(stage, { recursive: true, force: true });
+    if (!keep) await fs.rm(stage, { recursive: true, force: true });
     for (const [name, originalHash] of Object.entries(meta.originalHashes))
       assert(hash(await fs.readFile(path.join(meta.sourceDirectory, name))) === originalHash, '本地原始发行文件发生变化：'+name);
   }

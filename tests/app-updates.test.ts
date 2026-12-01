@@ -17,7 +17,7 @@ test('只接受正式 Release 和对应版本官方页面；更新说明按原�
   assert.equal(parseRelease(release('0.3.1', { prerelease: true })), null);
   assert.equal(parseRelease(null), null);
   assert.equal(parseRelease(release('0.3.1', { body: null }))?.notes, '此版本暂无更新说明。');
-  for (const url of ['http://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v0.3.1', `${RELEASE_REPOSITORY}.evil/releases/tag/v0.3.1`, 'https://github.com/other/repo/releases/tag/v0.3.1', `${RELEASE_REPOSITORY}/releases/tag/v0.3.2`, `${RELEASE_REPOSITORY}/releases/tag/v0.3.1?x=1`, `${RELEASE_REPOSITORY}/releases/download/v0.3.1/a.exe`]) assert.throws(() => parseRelease(release('0.3.1', { html_url: url })));
+  for (const url of ['http://github.com/sirarikako/CastoriceWish/releases/tag/v0.3.1', `${RELEASE_REPOSITORY}.evil/releases/tag/v0.3.1`, 'https://github.com/other/repo/releases/tag/v0.3.1', 'https://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v0.3.1', `${RELEASE_REPOSITORY}/releases/tag/v0.3.2`, `${RELEASE_REPOSITORY}/releases/tag/v0.3.1?x=1`, `${RELEASE_REPOSITORY}/releases/download/v0.3.1/a.exe`]) assert.throws(() => parseRelease(release('0.3.1', { html_url: url })));
   for (const value of [undefined, [], 'bad', {}, release('0.3.1', { draft: undefined }), release('0.3.1', { published_at: null }), release('0.3.1', { body: {} })]) assert.throws(() => parseRelease(value));
 });
 test('新版本打开设置详情，相同及旧版本显示最新；404 明确暂无发行', async () => {

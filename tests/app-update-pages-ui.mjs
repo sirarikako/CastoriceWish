@@ -17,7 +17,7 @@ await fs.mkdir(data, { recursive: true });
 await fs.copyFile(source, exe);
 const version = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version;
 const next = version.split('.').map(Number); next[2]++;
-const target = next.join('.'), repository = 'sirarikako/CastoriceWish.Releases';
+const target = next.join('.'), repository = 'sirarikako/CastoriceWish';
 const state = emptyState(); state.settings.appearanceIntroSeen = true;
 state.settings.bannerManifestUrl = 'http://127.0.0.1:1/manifest.json';
 const snapshot = JSON.parse(await fs.readFile(path.join(root, 'src/core/builtin-v1.json'), 'utf8'));

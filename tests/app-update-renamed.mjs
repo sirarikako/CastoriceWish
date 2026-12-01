@@ -103,7 +103,7 @@ try {
   // UI-only fixture: exercise the real dialog with deterministic notes and installation errors.
   const target = manifest.version.split('.').map(Number); target[2]++;
   const version = target.join('.');
-  await evaluate(`window.desktop.fetchAppRelease=async()=>({tag_name:'v${version}',html_url:'https://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v${version}',draft:false,prerelease:false,body:'此版本暂无更新说明。',published_at:'2026-10-25T00:00:00Z'});window.desktop.downloadAppUpdate=async()=>({version:'${version}'});window.desktop.installAppUpdate=async()=>{throw Error('模拟安装失败，请稍后重试。')}`);
+  await evaluate(`window.desktop.fetchAppRelease=async()=>({tag_name:'v${version}',html_url:'https://github.com/sirarikako/CastoriceWish/releases/tag/v${version}',draft:false,prerelease:false,body:'此版本暂无更新说明。',published_at:'2026-10-25T00:00:00Z'});window.desktop.downloadAppUpdate=async()=>({version:'${version}'});window.desktop.installAppUpdate=async()=>{throw Error('模拟安装失败，请稍后重试。')}`);
   await click('.settings-nav:last-of-type'); await wait(() => visible('.app-update-settings'), 'settings');
   await wait(() => evaluate('!document.querySelector(".app-update-settings .setting-row button").disabled'), 'initial check complete');
   await click('.app-update-settings .setting-row button'); await wait(() => visible('.app-update-dialog[open]'), 'dialog');

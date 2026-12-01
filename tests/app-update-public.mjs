@@ -6,10 +6,13 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash} from 'node:crypto';
 import {emptyState} from '../src/core/index.ts';
-import {parseRelease} from '../src/appUpdates.ts';
+import {parseRelease, RELEASE_REPOSITORY} from '../src/appUpdates.ts';
 const root=path.resolve(import.meta.dirname,'..'),args=process.argv.slice(2);
 const arg=n=>{const i=args.indexOf(n);if(i<0||!args[i+1])throw Error('missing '+n);return path.resolve(args[i+1]);};
 const oldDir=arg('--old'),newDir=arg('--new');
+const bridge=args.includes('--bridge');
+const repository=bridge?'sirarikako/CastoriceWish.Releases':'sirarikako/CastoriceWish';
+const releaseUrl=tag=>'https://github.com/'+repository+'/releases/tag/'+tag;
 const nameIndex=args.indexOf('--name'),exeName=nameIndex<0?'CastoriceWish-Portable.exe':args[nameIndex+1];
 assert.ok(exeName&&path.basename(exeName)===exeName&&exeName.toLowerCase().endsWith('.exe'),'invalid executable name');
 const oldManifest=JSON.parse(await fs.readFile(path.join(oldDir,'release-manifest.json'),'utf8'));
@@ -38,16 +41,21 @@ function cdp(method,params={}){return new Promise((resolve,reject)=>{const id=++
 async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
 async function shot(name){const r=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(dir,name+'.png'),Buffer.from(r.data,'base64'));}
 async function latestRelease(){
- const sources=[['api','https://api.github.com/repos/sirarikako/CastoriceWish.Releases/releases/latest'],['pages','https://sirarikako.github.io/CastoriceWish.Releases/update.json']];
+ const sources=[['api',`https://api.github.com/repos/${repository}/releases/latest`],['pages',`https://sirarikako.github.io/${repository.split('/')[1]}/update.json`]];
  const attempts=[];
  for(const [source,url] of sources){try{
   const response=await fetch(url,{headers:{'User-Agent':'CastoriceWish-public-acceptance'},signal:AbortSignal.timeout(20000)});
   attempts.push({source,status:response.status});assert.equal(response.status,200);
   const raw=await response.json();
-  if(source==='api'){const release=parseRelease(raw);assert.ok(release);assert.equal(release.version,newManifest.version);return {source,url:release.url,tag:release.tag,publishedAt:release.publishedAt,attempts};}
-  assert.equal(raw.schemaVersion,1);assert.equal(raw.product,'CastoriceWish');assert.equal(raw.repository,'sirarikako/CastoriceWish.Releases');assert.equal(raw.platform,'windows-x64-portable');
+  if(source==='api'){
+   assert.equal(raw.html_url,releaseUrl(raw.tag_name));
+   const release=parseRelease({...raw,html_url:RELEASE_REPOSITORY+'/releases/tag/'+raw.tag_name});
+   assert.ok(release);assert.equal(release.version,newManifest.version);
+   return {source,url:raw.html_url,tag:release.tag,publishedAt:release.publishedAt,attempts};
+  }
+  assert.equal(raw.schemaVersion,1);assert.equal(raw.product,'CastoriceWish');assert.equal(raw.repository,repository);assert.equal(raw.platform,'windows-x64-portable');
   assert.equal(raw.version,newManifest.version);assert.equal(raw.tag,'v'+newManifest.version);
-  return {source,url:'https://github.com/'+raw.repository+'/releases/tag/'+raw.tag,tag:raw.tag,publishedAt:null,attempts};
+  return {source,url:releaseUrl(raw.tag),tag:raw.tag,publishedAt:null,attempts};
  }catch(error){const attempt=attempts.at(-1);if(attempt?.source===source)attempt.error=String(error.message);else attempts.push({source,error:String(error.message)});}}
  throw Error('all public release sources failed: '+JSON.stringify(attempts));
 }
@@ -76,6 +84,11 @@ try{
  assert.equal(await fs.readFile(path.join(data,'sentinel.bin'),'utf8'),'real GitHub update synthetic sentinel\0');
  result.checks.push({name:'real public metadata and EXE downloaded, helper replaced old EXE and restarted target version',passed:true});
  result.checks.push({name:'string IDs, manual UP/revisions, undo snapshot and sentinel preserved',passed:true});
+ if(bridge){
+  const release=parseRelease(await evaluate('window.desktop.fetchAppRelease()'));
+  assert.equal(release?.version,newManifest.version);
+  result.checks.push({name:'transition EXE checks update metadata in the source repository',passed:true});
+ }
  await shot('after-update');
  const exists=file=>fs.access(file).then(()=>true,()=>false);
  await wait(async()=>JSON.stringify((await fs.readdir(portable)).sort())===JSON.stringify(result.beforeFiles),'all one-shot update files and directories removed');

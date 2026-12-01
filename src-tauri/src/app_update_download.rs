@@ -1,6 +1,7 @@
 //! Bounded, one-shot downloads. Only the current in-memory task can be installed.
 #[cfg(test)]
 use crate::app_update_install::{PendingHelper, UpdateInstaller};
+use crate::app_updates::REPOSITORY;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use ed25519_dalek::{Signature, VerifyingKey};
 use reqwest::{redirect::Policy, Client, Url};
@@ -16,7 +17,6 @@ use tauri::{Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
-const REPOSITORY: &str = "sirarikako/CastoriceWish.Releases";
 const ASSET: &str = "CastoriceWish-Portable.exe";
 const MANIFEST: &str = "app-update.signed.json";
 const DOMAIN: &[u8] = b"CastoriceWish app update v1\n";

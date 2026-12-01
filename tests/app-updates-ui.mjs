@@ -31,7 +31,7 @@ for (const game of ['genshin', 'starrail']) fixture.bannerLibrary = applyPublicU
 const appVersion = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
 const future = appVersion.split('.').map(Number); future[2] += 1;
 const version = future.join('.');
-const release = { tag_name: `v${version}`, html_url: `https://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v${version}`, draft: false, prerelease: false, body: '改善体验\n修复问题\n<script>不会执行</script>', published_at: '2026-10-24T00:00:00Z' };
+const release = { tag_name: `v${version}`, html_url: `https://github.com/sirarikako/CastoriceWish/releases/tag/v${version}`, draft: false, prerelease: false, body: '改善体验\n修复问题\n<script>不会执行</script>', published_at: '2026-10-24T00:00:00Z' };
 const data = path.join(runRoot, '中文 空格 便携目录', 'CastoriceWish_Data');
 let application;
 // The native IPC implementation is never called by mock scenarios, including startup.
@@ -116,7 +116,7 @@ try {
     assert.equal(await browser.$('.app-update-settings .setting-row button').isEnabled(), false);
     assert.equal(await browser.$('.app-update-settings .setting-row button').getText(), '正在检查…');
     await click('.app-update-settings .app-update-github');
-    assert.deepEqual(await browser.execute(() => window.__qaUpdates.downloads), ['https://github.com/sirarikako/CastoriceWish.Releases/releases/latest']);
+    assert.deepEqual(await browser.execute(() => window.__qaUpdates.downloads), ['https://github.com/sirarikako/CastoriceWish/releases/latest']);
     await browser.execute(() => {window.__qaUpdates.downloads=[]});
     await browser.execute(r => window.__qaUpdates.resolve(r), release);
     await browser.$('.app-update-hint').waitForExist();

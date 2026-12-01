@@ -23,7 +23,7 @@ type Result<T> = std::result::Result<T, String>;
 #[path = "pixiv_discovery.rs"]
 mod discovery;
 pub const LIST_URL: &str =
-    "https://raw.githubusercontent.com/sirarikako/CastoriceWish.Releases/main/pixiv-gallery.txt";
+    "https://raw.githubusercontent.com/sirarikako/CastoriceWish/main/pixiv-gallery.txt";
 const SEED: &str = include_str!("../../pixiv-gallery.txt");
 const DAY: u64 = 86_400;
 const BUDGET: u64 = 300_000_000;

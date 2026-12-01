@@ -94,7 +94,7 @@ const instructions = [
   '升级提示：不要同时运行新旧版本，也不要删除 CastoriceWish_Data；重要档案建议提前导出备份。',
   '安全提示：请勿分享抽卡查询授权链接、GitHub Token 或包含私人档案的文件。',
   '本软件为非官方玩家工具，与米哈游／HoYoverse 无关联。',
-  '下载与版本信息：https://github.com/sirarikako/CastoriceWish.Releases',
+  '下载与版本信息：https://github.com/sirarikako/CastoriceWish',
   '许可信息：参见随包 资源许可.txt；发行文件校验值见 SHA256SUMS.txt。'
 ].join('\r\n')+'\r\n';
 const testInstructions = [

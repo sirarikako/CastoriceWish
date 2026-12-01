@@ -2,7 +2,7 @@ import { APP_VERSION } from './version';
 import { createUpdateTestStore } from './updateTest/runtime';
 import { downloadBusy, emptyDownload, type DownloadState, type UpdateDownloadApi } from './appUpdateDownload';
 
-export const RELEASE_REPOSITORY = 'https://github.com/sirarikako/CastoriceWish.Releases';
+export const RELEASE_REPOSITORY = 'https://github.com/sirarikako/CastoriceWish';
 export const RELEASE_DOWNLOAD_PAGE = `${RELEASE_REPOSITORY}/releases/latest`;
 export const UPDATE_CACHE_KEY = 'castoricewish-app-update-v1';
 export const AUTO_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
