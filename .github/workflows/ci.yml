@@ -42,7 +42,41 @@ jobs:
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Refresh embedded banner snapshot
+        run: node scripts/bundle-banner-data.mjs
       - run: npm exec -- tauri build --no-bundle --target x86_64-pc-windows-msvc -- --locked
+      - name: Prepare portable acceptance artifact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $exe = Get-Item 'src-tauri/target/x86_64-pc-windows-msvc/release/CastoriceWish.exe'
+          $info = $exe.VersionInfo
+          if ($info.ProductVersion -ne $version -or $info.FileVersion -notin @($version, "$version.0")) {
+            throw "EXE version mismatch: $($info.ProductVersion) / $($info.FileVersion), expected $version"
+          }
+          $out = '.qa/ci-portable'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $portable = Join-Path $out 'CastoriceWish-Portable.exe'
+          Copy-Item $exe.FullName $portable
+          $hash = (Get-FileHash -Algorithm SHA256 $portable).Hash.ToLowerInvariant()
+          "$hash  CastoriceWish-Portable.exe" | Set-Content -Encoding ascii (Join-Path $out 'SHA256SUMS.txt')
+          @(
+            "CastoriceWish $version — CI 人工验收包（非正式发行）"
+            "源代码构建提交：$env:GITHUB_SHA"
+            '解压到独立可写目录后运行 CastoriceWish-Portable.exe，需要系统 WebView2 Runtime。'
+            '不要覆盖正式版 EXE，不要使用唯一一份正式用户数据；必要时先复制备份。'
+            '本包未经人工桌面验收，不会发布到 Releases。'
+          ) | Set-Content -Encoding utf8 (Join-Path $out '使用说明.txt')
+          node --input-type=module -e "import { writeFile } from 'node:fs/promises'; import { createResourceLicenses } from './scripts/release-licenses.mjs'; await writeFile('.qa/ci-portable/资源许可.txt', await createResourceLicenses(process.cwd()), 'utf8');"
+          if ($LASTEXITCODE -ne 0) { throw 'Resource license validation failed' }
+      - name: Upload portable acceptance artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CastoriceWish-Windows-x64
+          path: .qa/ci-portable/
+          if-no-files-found: error
+          retention-days: 7
 
   updater:
     runs-on: windows-latest
