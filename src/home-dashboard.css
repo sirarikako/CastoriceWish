@@ -1,0 +1,74 @@
+.home-nav { margin-bottom: 18px; }
+.content.home-content { container: home / inline-size; }
+.home-header { gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.home-header h1 { font-size: 27px; letter-spacing: 1px; }
+.home-header p { margin-top: 7px; font-size: 12px; }
+
+.home-games { --home-content-min-height: 303px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.home-game { --home-glow: var(--line); position: relative; isolation: isolate; min-width: 0; display: flex; flex-direction: column; padding: 18px 16px 14px; overflow: hidden; border: 1px solid rgb(var(--line) / .24); border-radius: 15px; background: linear-gradient(160deg, rgb(var(--home-glow) / .08), transparent 55%), rgb(var(--surface) / max(var(--panel-alpha), .56)); box-shadow: 0 12px 32px #00000012; container: game / inline-size; }
+.home-game::before { content: ''; position: absolute; z-index: -1; top: -82px; right: -24px; width: 230px; height: 230px; border-radius: 50%; border: 1px solid rgb(var(--home-glow) / .13); box-shadow: 0 0 0 18px rgb(var(--home-glow) / .025), 0 0 0 44px rgb(var(--home-glow) / .025); pointer-events: none; }
+.home-game-heading { min-height: 58px; flex-shrink: 0; display: flex; align-items: center; margin-bottom: 17px; padding-bottom: 14px; border-bottom: 1px solid rgb(var(--home-glow) / .17); }
+
+.home-game-heading button { display: flex; align-items: center; gap: 10px; text-align: left; color: var(--ink); border-radius: 6px; }
+.home-game-heading .small-game-symbol { height: 35px; width: 35px; border-radius: 9px; box-shadow: 0 3px 14px #00000018; }
+.home-game-en { display: block; color: var(--muted); font-size: 8px; letter-spacing: 1.5px; line-height: 1.7; }
+.home-game-heading h2 { font-size: 20px; font-weight: 600; line-height: 1.45; }
+
+/* Cards and empty states share a baseline and fill the same remaining panel space. */
+.home-banner-list { flex: 1; min-height: var(--home-content-min-height); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.home-banner { --home-visual-height: 184px; --home-art-top: 0px; --home-art-bottom: 3px; min-width: 0; display: flex; flex-direction: column; border: 1px solid rgb(var(--line) / .2); border-radius: 11px; background: rgb(var(--card) / max(var(--card-alpha), .78)); overflow: hidden; box-shadow: 0 4px 13px #00000012; }
+
+.home-visual { position: relative; height: var(--home-visual-height); flex: 0 0 var(--home-visual-height); overflow: hidden; border-bottom: 1px solid rgb(var(--home-glow) / .13); background: radial-gradient(ellipse at 50% 74%, rgb(var(--home-glow) / .25), transparent 66%), linear-gradient(160deg, rgb(var(--home-glow) / .12), rgb(var(--surface) / .06) 58%, rgb(var(--home-glow) / .09)); }
+.home-visual::before { content: ''; position: absolute; width: 125px; height: 125px; border: 1px solid rgb(var(--home-glow) / .12); border-radius: 50%; bottom: 9px; left: calc(50% - 63px); box-shadow: 0 0 0 14px rgb(var(--home-glow) / .025); }
+.home-visual::after { content: ''; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, rgb(var(--card) / .5)); pointer-events: none; }
+.home-pool-type { position: absolute; z-index: 2; left: 9px; top: 9px; max-width: calc(100% - 18px); border: 1px solid rgb(var(--line) / .2); border-radius: 5px; padding: 2px 6px; font-size: 10px; line-height: 1.45; color: var(--secondary); background: rgb(var(--surface) / .68); }
+.home-featured-list { position: absolute; inset: var(--home-art-top) 3px var(--home-art-bottom); display: flex; align-items: stretch; justify-content: center; gap: 0; }
+.home-featured { flex: 1; min-width: 0; margin: 0; }
+.home-art { height: 100%; width: 100%; display: flex; align-items: end; justify-content: center; }
+.home-art > img { width: auto; height: 100%; max-width: none; min-height: 0; min-width: 0; flex-shrink: 0; display: block; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 7px 9px #00000020); }
+.home-game-genshin .home-featured-character .home-art > img { height: 92%; }
+.home-featured-weapon .home-art > img { padding: 0 1px 6px; }
+.home-featured-light_cone .home-art > img { padding: 0 8px; object-position: center; }
+
+/* Fix artwork scale by height; wider cards only add space around the image. */
+.home-game-starrail .home-featured-list { inset: 0; }
+.home-game-starrail .home-art > img { padding: 0; object-position: center top; }
+.home-game-starrail .home-visual:has(.home-featured-character) { background: radial-gradient(ellipse at 52% 85%, rgb(var(--home-glow) / .3), transparent 65%), radial-gradient(ellipse at 24% 24%, rgb(var(--home-glow) / .16), transparent 62%), linear-gradient(155deg, rgb(var(--home-glow) / .12), rgb(var(--surface) / .14) 58%, rgb(var(--home-glow) / .09)); }
+.home-game-starrail .home-visual:has(.home-featured-character)::before { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; background: radial-gradient(circle at 18% 30%, rgb(var(--home-glow) / .55) 0 .7px, transparent 1.5px), radial-gradient(circle at 83% 17%, rgb(var(--home-glow) / .45) 0 .8px, transparent 1.6px), radial-gradient(circle at 77% 64%, rgb(var(--home-glow) / .35) 0 .6px, transparent 1.3px); }
+.home-game-starrail .home-featured-character .home-art > img { filter: drop-shadow(0 4px 9px rgb(40 34 82 / .28)); }
+
+/* A restrained shared tilt gives the two official weapon icons more usable height. */
+.home-game-genshin .home-visual:has(.home-featured-weapon) { background: radial-gradient(ellipse at 30% 68%, rgb(134 145 233 / .25), transparent 55%), radial-gradient(ellipse at 78% 40%, rgb(207 179 119 / .19), transparent 58%), linear-gradient(140deg, rgb(var(--home-glow) / .12), rgb(var(--surface) / .08) 52%, rgb(176 154 214 / .13)); }
+.home-game-genshin .home-visual:has(.home-featured-weapon)::before { width: 140px; height: 140px; left: calc(50% - 70px); bottom: 4px; border-color: rgb(var(--home-glow) / .15); background: linear-gradient(125deg, transparent 46%, rgb(var(--home-glow) / .06) 47%, transparent 49%); }
+.home-game-genshin .home-visual:has(.home-featured-weapon) .home-featured-list { inset-inline: 5px; }
+.home-game-genshin .home-multi-up .home-featured-weapon .home-art { align-items: center; }
+.home-game-genshin .home-multi-up .home-featured-weapon .home-art > img { height: 68%; padding: 0; object-position: center; transform: translate(2px, -7px) rotate(-16deg); filter: drop-shadow(0 5px 7px #00000024); }
+.home-game-genshin .home-multi-up .home-featured-weapon:nth-child(2) .home-art > img { transform: translate(-10px, -2px) rotate(-16deg); }
+.home-stars { position: absolute; z-index: 1; left: 9px; bottom: 7px; color: var(--gold); font-size: 8px; line-height: 1; letter-spacing: 1px; text-shadow: 0 1px 3px rgb(var(--surface)); }
+.home-placeholder { width: 100%; height: 100%; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 10px; text-align: center; }
+.home-placeholder svg { opacity: .65; }
+
+.home-banner-info { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 11px 10px 10px; }
+.home-banner h3 { --home-title-max: 14px; height: 24px; flex: 0 0 24px; min-width: 0; font-size: var(--home-title-size, var(--home-title-max)); line-height: 24px; letter-spacing: -.1px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-up { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+.home-up-label { color: var(--gold); font-size: 8px; letter-spacing: .5px; flex-shrink: 0; }
+.home-up p { min-width: 0; font-size: 12px; line-height: 16px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-up i { font-style: normal; color: var(--muted); }
+.home-dates { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: grid; gap: 4px; color: var(--secondary); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15px; }
+.home-dates > div { display: flex; align-items: baseline; gap: 6px; }
+.home-dates dt { flex-shrink: 0; color: var(--muted); }
+.home-dates dd { min-width: 0; margin: 0; }
+.home-dates time { white-space: nowrap; border-bottom: 1px dotted rgb(var(--line) / .24); cursor: help; }
+.home-empty { flex: 1; min-height: var(--home-content-min-height); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
+.home-empty-image { display: block; width: 168px; max-width: 100%; height: auto; object-fit: contain; }
+.home-game-heading button:focus-visible, .home-nav:focus-visible, .home-dates time:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* Preserve existing artwork scopes within the compact game panels. */
+.has-art.scope-records .home-game::after { content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none; background-image: linear-gradient(rgb(var(--surface) / max(var(--panel-alpha), .8)), rgb(var(--surface) / max(var(--panel-alpha), .8))), var(--art-image); background-size: cover; background-position: var(--art-position); filter: blur(var(--art-blur)); opacity: var(--art-opacity); }
+.has-art.scope-header .home-header { position: relative; isolation: isolate; overflow: hidden; padding: 18px 22px; border: 1px solid var(--border); border-radius: 12px; }
+.sidebar:has(.home-nav) { overflow-y: auto; }
+@media (max-height: 650px) { .sidebar:has(.home-nav) .brand { margin-bottom: 24px; } .sidebar .home-nav { margin-bottom: 8px; } .sidebar:has(.home-nav) .sidebar-divider { margin-top: 14px; margin-bottom: 10px; } .sidebar:has(.home-nav) .sidebar-bottom { padding-top: 12px; } }
+@media (max-width: 1400px) { .home-games { gap: 14px; } .home-game { padding: 16px 12px 12px; } .home-banner-list { gap: 8px; } .home-game-heading h2 { font-size: 18px; } .home-game-en { font-size: 7px; letter-spacing: 1px; } .home-banner-info { padding-left: 8px; padding-right: 8px; } .home-banner h3 { --home-title-max: 13px; } }
+@container home (max-width: 930px) { .home-games { grid-template-columns: minmax(0, 1fr); } }
+@container game (max-width: 450px) { .home-banner-list { grid-template-columns: repeat(3, minmax(128px, 1fr)); overflow-x: auto; padding-bottom: 7px; scroll-snap-type: x proximity; } .home-banner { scroll-snap-align: start; } }
+@media (max-width: 720px) { .home-nav.settings-nav { margin-top: 0; margin-bottom: 18px; } .home-header h1 { font-size: 24px; } }

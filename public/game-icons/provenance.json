@@ -1,0 +1,24 @@
+[
+  {
+    "game": "genshin",
+    "name": "原神",
+    "file": "genshin.png",
+    "page": "https://www.steamgriddb.com/game/5267777/icons",
+    "url": "https://cdn2.steamgriddb.com/icon/ac4e7a4f341e7281b0f6f274f9ec3905.png",
+    "verifiedAt": "2026-10-14",
+    "sha256": "b6b3e61219f8404114285794b17a883dd5204877ae3dfc1151ea474bfe67fa6c",
+    "width": 512,
+    "height": 512,
+    "variant": "普通派蒙，无周年标记",
+    "processing": "SteamGridDB 原神图标库中的 512×512 PNG 原文件，未放大、重绘或裁切；游戏图像版权归米哈游 / HoYoverse"
+  },
+  {
+    "game": "starrail",
+    "name": "崩坏：星穹铁道",
+    "file": "starrail.png",
+    "page": "https://sr.mihoyo.com/",
+    "url": "https://fastcdn.mihoyo.com/mi18n/hkrpg_cn/m20260904hy5hcii9ds/upload/3a30c5fc3b77912300cb38ca57c162b3_2025676058581400708.png",
+    "verifiedAt": "2026-10-12",
+    "sha256": "8c82cc3f079974f40911d44f3f107c33bb5a0e5edc7babe20ab1a021675eb4dd"
+  }
+]

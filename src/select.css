@@ -1,0 +1,23 @@
+.custom-select{display:inline-flex;min-width:0;font-size:11px}
+.select-trigger{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:34px;padding:7px 11px;border:1px solid var(--border);border-radius:9px;background:rgb(var(--surface)/.8);color:var(--secondary);text-align:left;white-space:nowrap}
+.select-trigger:enabled:hover,.select-trigger[aria-expanded=true]{border-color:rgb(var(--line)/.5);background:rgb(var(--card));color:var(--ink)}
+.select-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.select-trigger>svg{color:var(--muted);transition:transform .18s}
+.select-trigger[aria-expanded=true]>svg{transform:rotate(180deg);color:var(--accent)}
+.select-menu{position:fixed;inset:auto;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);max-height:260px;margin:0;padding:5px;border:1px solid rgb(var(--line)/.3);border-radius:11px;background:rgb(var(--surface));color:var(--ink);box-shadow:0 12px 32px #0004,0 2px 8px #0002;overflow:hidden;font:inherit;font-size:11px}
+.select-menu:popover-open{display:flex;flex-direction:column;gap:5px}
+.select-options{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgb(var(--line)/.45) rgb(var(--surface))}
+.select-menu::backdrop{background:transparent;pointer-events:none}
+.select-option{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:9px 10px;min-height:34px;border-radius:6px;cursor:pointer;color:var(--secondary)}
+.select-option>span{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.select-option.is-active{background:rgb(var(--line)/.13);color:var(--ink)}
+.select-option[aria-selected=true]{color:var(--accent);font-weight:500;background:rgb(var(--line)/.09)}
+.select-option[aria-selected=true].is-active{background:rgb(var(--line)/.18)}
+.select-option>svg{flex-shrink:0}
+.appearance-fields .custom-select{display:flex;width:100%;margin-top:6px}
+.appearance-fields .select-trigger{gap:8px}
+.select-trigger:disabled{opacity:.45;cursor:not-allowed}
+.select-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:pre}
+.select-search{flex-shrink:0;box-sizing:border-box;display:block;min-width:0;width:100%;padding:9px 10px;margin:0;border:1px solid var(--border);border-radius:7px;background:rgb(var(--surface));color:var(--ink);font:inherit}
+.select-empty{padding:12px;color:var(--muted)}
+.banner-dialog .select-menu{font-size:13px}

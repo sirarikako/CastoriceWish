@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "accounts": [
+    {
+      "game": "starrail",
+      "uid": "100000001",
+      "lang": "zh-cn",
+      "timezone": 8,
+      "records": [
+        {
+          "id": "9223372036854775807",
+          "game": "starrail",
+          "uid": "100000001",
+          "gachaType": "11",
+          "itemId": "1407",
+          "name": "遐蝶",
+          "itemType": "角色",
+          "rank": 5,
+          "time": "2025-04-09 12:00:00",
+          "gachaId": "123",
+          "count": "1",
+          "autoUp": {
+            "status": "up",
+            "reason": "合成完整卡池证据",
+            "bannerId": "synthetic-sr",
+            "bannerName": "合成卡池",
+            "sourceUrl": "https://example.com/synthetic",
+            "checkedAt": "2026-10-13T00:00:00Z",
+            "signature": "[\"starrail\",\"100000001\",\"11\",\"123\",\"1407\",5,\"2025-04-09 12:00:00\",8]"
+          }
+        }
+      ]
+    },
+    {
+      "game": "genshin",
+      "uid": "600000001",
+      "lang": "en-us",
+      "timezone": -5,
+      "records": [
+        {
+          "id": "9223372036854775805",
+          "game": "genshin",
+          "uid": "600000001",
+          "gachaType": "301",
+          "itemId": "10000003",
+          "name": "琴",
+          "itemType": "角色",
+          "rank": 5,
+          "time": "2024-02-29 23:59:59",
+          "isUp": false
+        },
+        {
+          "id": "9223372036854775806",
+          "game": "genshin",
+          "uid": "600000001",
+          "gachaType": "400",
+          "itemId": "11301",
+          "name": "冷刃",
+          "itemType": "武器",
+          "rank": 3,
+          "time": "2024-03-01 00:00:00"
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "appName": "CastoriceWish",
+    "background": "builtin:castorice",
+    "backgroundOpacity": 30,
+    "appearance": {
+      "scope": "header",
+      "palette": "violet",
+      "panelOpacity": 94,
+      "cardOpacity": 92,
+      "blur": 0,
+      "positionX": 72,
+      "positionY": 35
+    },
+    "gamePaths": { "genshin": "C:\\合成游戏\\原神", "starrail": "C:\\合成游戏\\星铁" },
+    "logPaths": { "genshin": "", "starrail": "" },
+    "avatarOverrides": { "starrail:1407": "data:image/png;base64,c3ludGhldGlj" }
+  },
+  "updatedAt": "2026-10-13T00:00:00Z",
+  "bannerLibrary": {
+    "network": [],
+    "manual": [
+      {
+        "id": "synthetic-sr",
+        "game": "starrail",
+        "name": "合成卡池",
+        "gachaType": "11",
+        "gachaId": "123",
+        "region": "cn",
+        "timezone": 8,
+        "start": "2025-04-09 12:00:00",
+        "end": "2025-04-30 12:00:00",
+        "precision": "exact",
+        "complete": true,
+        "enabled": true,
+        "identityComplete": true,
+        "up5": [{ "id": "1407", "name": "遐蝶" }],
+        "source": "manual",
+        "sourceUrl": "https://example.com/synthetic",
+        "updatedAt": "2026-10-13T00:00:00Z",
+        "notes": "测试合成数据，不对应真实账号。"
+      }
+    ],
+    "fetchedAt": { "starrail": "2026-10-13T00:00:00Z" }
+  },
+  "calibrationBackup": {
+    "createdAt": "2026-10-13T00:00:00Z",
+    "entries": [
+      {
+        "key": "starrail:100000001:9223372036854775807",
+        "after": {
+          "status": "up",
+          "reason": "合成完整卡池证据",
+          "bannerId": "synthetic-sr",
+          "bannerName": "合成卡池",
+          "sourceUrl": "https://example.com/synthetic",
+          "checkedAt": "2026-10-13T00:00:00Z",
+          "signature": "[\"starrail\",\"100000001\",\"11\",\"123\",\"1407\",5,\"2025-04-09 12:00:00\",8]"
+        }
+      }
+    ]
+  }
+}

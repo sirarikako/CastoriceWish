@@ -1,0 +1,40 @@
+.pixiv-gallery { margin-top: 22px; padding: 18px 16px 8px; border: 1px solid rgb(var(--line) / .24); border-radius: 15px; background: linear-gradient(160deg, rgb(var(--line) / .06), transparent 55%), rgb(var(--surface) / max(var(--panel-alpha), .56)); }
+.pixiv-gallery-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 15px; }
+.pixiv-gallery h2 { font-size: 17px; font-weight: 600; color: var(--ink); }
+.pixiv-gallery-heading p { color: var(--muted); font-size: 11px; margin-top: 5px; }
+.pixiv-gallery-heading button, .pixiv-preview button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); padding: 7px 10px; border-radius: 7px; font-size: 12px; color: var(--secondary); }
+.pixiv-gallery button:focus-visible, .pixiv-preview button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pixiv-gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-height: 156px; }
+.pixiv-gallery-card { min-width: 0; height: 176px; padding: 0; position: relative; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); background: rgb(var(--card) / .8); text-align: left; }
+.pixiv-gallery-card:disabled { opacity: 1; cursor: default; }
+.pixiv-gallery-card > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pixiv-gallery-card > span { position: absolute; inset: auto 0 0; display: grid; gap: 4px; padding: 25px 10px 9px; background: linear-gradient(transparent, #000b); color: #fff; }
+.pixiv-gallery-card strong, .pixiv-gallery-card small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; font-size: 12px; }
+.pixiv-gallery-card small { font-size: 10px; opacity: .8; }
+.pixiv-placeholder { width: 100%; height: 100%; min-height: 0; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 11px; line-height: 18px; text-align: center; }
+.pixiv-gallery-grid > .pixiv-placeholder { grid-column: 1 / -1; }
+.pixiv-placeholder-character { display: block; flex-shrink: 1; width: min(112px, 65%); height: 100px; max-height: calc(100% - 24px); object-fit: contain; }
+.pixiv-placeholder[data-state="loading"] .pixiv-placeholder-character { animation: pixiv-doze 4.8s ease-in-out infinite; }
+@keyframes pixiv-doze { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .pixiv-placeholder[data-state="loading"] .pixiv-placeholder-character { animation: none; } }
+.pixiv-gallery-status { min-height: 17px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+.pixiv-preview { width: min(1100px, 94vw); height: 90vh; max-width: 94vw; max-height: 94vh; padding: 0; margin: auto; border: 1px solid var(--border); border-radius: 13px; background: rgb(var(--surface)); color: var(--ink); box-shadow: 0 20px 70px #0007; }
+.pixiv-preview[open] { display: flex; flex-direction: column; }
+.pixiv-preview::backdrop { background: #000a; }
+.pixiv-preview header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.pixiv-preview-info { min-width: 0; flex: 1; }
+.pixiv-preview h2 { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pixiv-preview header p { margin-top: 5px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pixiv-preview-actions, .pixiv-preview-toolbar { display: flex; align-items: center; flex-shrink: 0; gap: 8px; white-space: nowrap; }
+.pixiv-preview-toolbar > span { font-size: 12px; min-width: 46px; text-align: center; }
+.pixiv-preview-stage { flex: 1; min-height: 0; overflow: auto; position: relative; display: flex; padding: 12px; background: #0002; }
+.pixiv-preview-stage > p { position: absolute; inset: 20px 10px auto; text-align: center; font-size: 13px; color: var(--secondary); }
+.pixiv-preview-stage > img { display: block; flex-shrink: 0; margin: auto; object-fit: contain; }
+.pixiv-preview-stage .pixiv-fit { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.pixiv-preview-stage .pixiv-zoom { max-width: none; max-height: none; }
+.pixiv-preview-stage > img { user-select: none; }
+.pixiv-preview-stage .pixiv-zoom { touch-action: none; }
+.pixiv-preview-stage[data-pannable="true"] > img { cursor: grab; }
+.pixiv-preview-stage[data-dragging="true"], .pixiv-preview-stage[data-dragging="true"] > img { cursor: grabbing; }
+.pixiv-link-error { padding: 8px 18px; color: var(--secondary); font-size: 12px; }
+@container home (max-width: 600px) { .pixiv-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

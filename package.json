@@ -1,0 +1,73 @@
+{
+  "name": "castoricewish-v2",
+  "version": "0.3.37",
+  "private": true,
+  "description": "CastoriceWish：原神与崩坏：星穹铁道 Windows 抽卡记录工具",
+  "author": "CastoriceWish contributors",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "desktop:dev": "tauri dev",
+    "build:banner-schemas": "node scripts/compile-banner-schemas.mjs",
+    "build": "npm run build:banner-schemas && tsc -b && vite build",
+    "build:update-test": "npm run build:banner-schemas && tsc -b && vite build --mode update-test --outDir .qa/update-test/frontend",
+    "test": "tsx --test tests/*.test.ts",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:pixiv:ui": "node --import tsx tests/pixiv-gallery-ui.mjs",
+    "test:desktop": "node tests/desktop-smoke.mjs",
+    "test:update-test-ui": "node tests/update-test-ui.mjs",
+    "test:desktop:regression": "node tests/desktop-regression.mjs --mode light",
+    "test:desktop:regression:special": "node tests/desktop-regression.mjs --mode special",
+    "perf:pools": "tsx scripts/measure-pool-performance.ts",
+    "perf:images:prepare": "tsx scripts/prepare-avatar-performance.mts",
+    "test:desktop:images": "node tests/desktop-smoke.mjs --image-performance-only --exe release/CastoriceWish-Portable.exe",
+    "dist": "node scripts/package.mjs",
+    "dist:update-test": "node scripts/package.mjs --update-test",
+    "verify": "npm test && npm run build && npm run test:rust && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "release:publish": "node scripts/publish-github-release.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "webdriverio": "^10.0.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
+    "foreground-child": {
+      "cross-spawn": "7.1.1"
+    },
+    "cheerio": {
+      "undici": "7.30.2"
+    },
+    "webdriver": {
+      "undici": "8.12.3"
+    },
+    "ajv": {
+      "fast-uri": "3.1.9"
+    },
+    "@wdio/config": {
+      "glob": "14.0.7"
+    },
+    "readdir-glob@3": {
+      "minimatch": "11.0.10"
+    }
+  },
+  "license": "MIT"
+}

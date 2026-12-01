@@ -1,0 +1,49 @@
+[package]
+name = "castoricewish-updater"
+version = "0.3.37"
+edition = "2021"
+build = "build.rs"
+publish = false
+license = "MIT"
+
+[lib]
+name = "castoricewish_updater"
+
+[[bin]]
+name = "CastoriceWish-Updater"
+path = "src/main.rs"
+
+[[example]]
+name = "prepare-isolated-test"
+path = "tools/prepare-isolated-test.rs"
+required-features = ["test-trust"]
+
+[features]
+# Deliberately unavailable in release builds. Never use this binary for distribution.
+test-trust = []
+test-unsigned = ["test-trust"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ed25519-dalek = "2"
+hex = "0.4"
+semver = "1"
+uuid = { version = "1", features = ["v4"] }
+png = "0.18"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus"] }
+
+[build-dependencies]
+embed-resource = "3"
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
