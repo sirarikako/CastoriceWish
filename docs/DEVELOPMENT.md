@@ -85,6 +85,8 @@ npm run release:publish -- --check
 
 预检不会上传、打包或执行测试。脚本校对版本、实际 PE、EXE/ZIP 字节、校验文件、发行登记和桌面验收记录，并生成临时公开附件。原始发行文件保持，公开 ZIP 去除内部 `release-manifest.json` 和私有清单信息，保留许可原文。
 
+将正式发行版本预置到源码，并从合并后的对应提交打包。上传前会核对构建提交已合入默认分支，以及该提交的项目版本与发行包一致。
+
 维护者明确决定上传后，先用 `gh auth login --hostname github.com` 登录具备目标仓库权限的账号，再执行：
 
 ```powershell
@@ -105,7 +107,7 @@ npm run release:publish -- --prepare-bridge
 
 先发布 `current` 到源码仓库，核对 Latest 和匿名下载摘要。源码仓库的 Pages 发布源设为 GitHub Actions。确认其工作流输出的备用清单与 Release 附件一致后，再将 `legacy` 附件作为旧库同版本的最后一次发行，并确认旧 Pages 同步。两边的 Release 说明均指向 [新下载入口](https://github.com/sirarikako/CastoriceWish/releases/latest)。
 
-用旧版正式 EXE 和合成数据验收迁移。在 Windows 上运行 `node --import tsx tests/app-update-public.mjs --bridge --old <旧版目录> --new <过渡版目录>`，两个目录使用对应的 EXE 和 `release-manifest.json`。确认旧版从旧库升级、重启后能查到新库的过渡版、数据保留且更新临时文件清理。旧库先继续保留过渡附件和 Pages，待确认升级可用后再归档。后续版本只通过源码仓库发布。
+用旧版正式 EXE 和合成数据验收迁移。在 Windows 上运行 `node --import tsx tests/app-update-public.mjs --bridge --old <旧版目录> --new <过渡版目录>`，两个目录使用对应的 EXE 和 `release-manifest.json`。确认旧版从旧库升级、重启后能查到新库的过渡版、数据保留且更新临时文件清理。旧库先继续保留过渡附件和 Pages，待确认升级可用后再归档。后续版本只通过源码仓库发布。若旧版升级验收失败，将旧库先前的稳定版重新设为 Latest 并手动同步旧 Pages。已经升级的用户可使用保留的数据备份恢复，或等待更高版本修复。
 
 ## 源码与运行资料
 

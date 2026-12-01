@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "castoricewish"
-version = "0.3.37"
+version = "0.3.38"
 dependencies = [
  "base64 0.22.1",
  "castoricewish-updater",
@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "castoricewish-updater"
-version = "0.3.37"
+version = "0.3.38"
 dependencies = [
  "ed25519-dalek",
  "embed-resource",

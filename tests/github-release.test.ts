@@ -12,6 +12,7 @@ import { preflightRemote, createDraft, inspectRelease, makePublicAssets, runPubl
 import { signAppUpdate, signAuthorization, publicKeyBytes } from '../scripts/sign-app-update.mjs';
 
 const REPO = 'sirarikako/CastoriceWish';
+const sourceCommit = 'a'.repeat(40);
 const EXE = 'CastoriceWish-Portable.exe', ZIP = 'CastoriceWish-Portable.zip';
 const hash = (bytes: Buffer | string) => crypto.createHash('sha256').update(bytes).digest('hex');
 const pe = () => ({ productVersion: '0.2.49', fileVersion: '0.2.49', productName: 'CastoriceWish' });
@@ -38,6 +39,7 @@ async function fixture(t: any, binary = Buffer.from('synthetic portable executab
   const exe = binary;
   const m: any = {
     version: '0.2.49', productName: 'CastoriceWish', architecture: 'x86_64-pc-windows-msvc',
+    sourceCommit,
     sourceFiles: [{ path: 'private/src/secret.rs', sha256: 'private' }],
     executable: { name: EXE, ...pe(), bytes: exe.length, sha256: hash(exe) }
   };
@@ -70,7 +72,7 @@ async function fixture(t: any, binary = Buffer.from('synthetic portable executab
 function remote(overrides: Record<string, any> = {}) {
   const calls: string[][] = [];
   const state: any = { release: null, directory: '', ...overrides };
-  const target = 'a'.repeat(40);
+  const target = sourceCommit;
   const run = (args: string[]) => {
     calls.push(args);
     if (state.fail?.(args)) throw new Error('模拟网络失败');
@@ -80,7 +82,11 @@ function remote(overrides: Record<string, any> = {}) {
       if (endpoint === 'repos/'+REPO) return JSON.stringify({ full_name: REPO, private: false, permissions: { push: !state.noWrite }, default_branch: 'main', ...state.repo });
       if (endpoint.includes('/git/ref/')) { if (state.tag) return '{}'; return missing(); }
       if (endpoint.includes('/releases?')) return JSON.stringify(state.existing ? [[], [{ tag_name: 'v0.2.49', draft: true }]] : [state.release ? [state.release] : []]);
-      if (endpoint.includes('/commits/')) return JSON.stringify({ sha: target });
+      if (endpoint === `repos/${REPO}/compare/${target}...main`) return state.unmerged ? 'b'.repeat(40) : target;
+      if (endpoint === `repos/${REPO}/contents/package.json?ref=${target}`) {
+        const version = state.sourceVersion ?? '0.2.49';
+        return JSON.stringify({ encoding: 'base64', content: Buffer.from(JSON.stringify({ version })).toString('base64') });
+      }
       if (endpoint.endsWith('/releases/latest')) return missing();
       if (endpoint.endsWith('/releases/123')) return JSON.stringify(state.changedDraft ? { ...state.release, draft: false } : state.release);
     }
@@ -231,20 +237,27 @@ test('缺包与自定义诊断目录直接停止；说明中敏感内容直接�
 
 for (const scenario of ['tag', 'existing', 'noWrite', 'noAuth', 'network']) test('远端 '+scenario+' 时中止且不创建 Release', () => {
   const r = remote({ [scenario]: true, ...(scenario === 'network' ? { fail: (args: string[]) => args[0] === 'api' } : {}) });
-  assert.throws(() => preflightRemote(r.run, 'v0.2.49'), /同名|权限|未登录|网络/);
+  assert.throws(() => preflightRemote(r.run, 'v0.2.49', sourceCommit), /同名|权限|未登录|网络/);
   assert.equal(r.calls.some(c => c[0] === 'release'), false);
 });
 
 test('只将明确 HTTP 404 当作缺失，403 或带 404 文本的网络错误均停止', () => {
   for (const error of [Object.assign(new Error('forbidden'), { statusCode: 403 }), new Error('network failed HTTP 404')]) {
     const r = remote();
-    assert.throws(() => preflightRemote((args: string[]) => { if (args[1]?.includes('/git/ref/')) throw error; return r.run(args); }, 'v0.2.49'), error);
+    assert.throws(() => preflightRemote((args: string[]) => { if (args[1]?.includes('/git/ref/')) throw error; return r.run(args); }, 'v0.2.49', sourceCommit), error);
   }
+});
+
+test('发布拒绝未合入默认分支的构建提交和源代码版本不一致的包', () => {
+  const unmerged = remote({ unmerged: true });
+  assert.throws(() => preflightRemote(unmerged.run, 'v0.2.49', sourceCommit), /未合并/);
+  const mismatch = remote({ sourceVersion: '0.2.48' });
+  assert.throws(() => preflightRemote(mismatch.run, 'v0.2.49', sourceCommit), /项目版本与发行包不一致/);
 });
 
 test('仅创建固定仓库 Draft，显式禁止 Latest，目标为公开仓库提交', () => {
   const r = remote();
-  const target = preflightRemote(r.run, 'v0.2.49');
+  const target = preflightRemote(r.run, 'v0.2.49', sourceCommit);
   const args = createDraft((args: string[]) => args, { tag: 'v0.2.49', directory: '/synthetic', target });
   assert.equal(args[args.indexOf('--repo')+1], REPO);
   assert.equal(args[args.indexOf('--target')+1], r.target);
