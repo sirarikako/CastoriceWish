@@ -1,4 +1,4 @@
-name: Diagnose Windows desktop acceptance for 0.3.38
+name: Check native desktop startup for 0.3.38
 
 on:
   push:
@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 10
     env:
       SOURCE_COMMIT: '1febfa2762808a9edc76da12d546d425b4aaf8e4'
+      RELEASE_VERSION: '0.3.38'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,96 +24,116 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Retrieve the existing main CI EXE
-        uses: actions/download-artifact@v4
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
         with:
           name: CastoriceWish-Windows-x64
           run-id: 46664322957
           github-token: '${{ github.token }}'
           path: .qa/main-ci-portable
-      - name: Ensure Microsoft Edge WebView2 Runtime is available
-        shell: pwsh
+      - name: Verify native desktop launch, preservation and close
         run: |
-          $client = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          $runtimeKeys = @(
-            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$client",
-            "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$client"
-          )
-          function Get-WebViewRuntimeVersion {
-            $runtimeKeys | ForEach-Object {
-              $value = Get-ItemPropertyValue -LiteralPath $_ -Name pv -ErrorAction SilentlyContinue
-              if ($value -and $value -ne '0.0.0.0') { $value }
-            } | Select-Object -First 1
-          }
-          $version = Get-WebViewRuntimeVersion
-          Write-Output "WebView2 Runtime before setup: $version"
-          if (!$version) {
-            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
-            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer -TimeoutSec 75
-            $signature = Get-AuthenticodeSignature -LiteralPath $installer
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
-              throw 'Unexpected WebView2 bootstrapper signer'
-            }
-            $setup = Start-Process -FilePath $installer -ArgumentList '/silent','/install' -Wait -PassThru -WindowStyle Hidden
-            Write-Output "WebView2 setup exit code: $($setup.ExitCode)"
-            $version = Get-WebViewRuntimeVersion
-            if (!$version) { throw 'WebView2 Runtime is missing after setup' }
-          }
-          Write-Output "WebView2 Runtime available: $version"
-      - name: Check natural startup in isolated C and workspace folders
-        shell: pwsh
-        run: |
-          $env:BRIDGE_DIAGNOSTIC_DRIVE = Join-Path $env:LOCALAPPDATA 'Temp'
           @'
+
           import assert from 'node:assert/strict';
           import fs from 'node:fs/promises';
           import path from 'node:path';
-          import { spawn } from 'node:child_process';
-          import { createServer } from 'node:net';
-          const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-          const source = path.resolve('.qa/main-ci-portable/CastoriceWish-Portable.exe');
-          const checksums = await fs.readFile(path.resolve('.qa/main-ci-portable/SHA256SUMS.txt'), 'utf8');
-          const {createHash} = await import('node:crypto');
-          const sha = createHash('sha256').update(await fs.readFile(source)).digest('hex');
-          assert.equal(checksums.trim().split(/\s+/)[0], sha);
-          let passed = 0;
-          for (const parent of [process.env.BRIDGE_DIAGNOSTIC_DRIVE, path.resolve('.qa')]) {
-            await fs.mkdir(parent, { recursive: true });
-            const folder = await fs.mkdtemp(path.join(parent, 'cw-desktop-probe-'));
-            const exe = path.join(folder, 'CastoriceWish-Portable.exe');
-            await fs.copyFile(source, exe);
-            const probe = createServer();
-            await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
-            const port = probe.address().port;
-            await new Promise(resolve => probe.close(resolve));
-            const child = spawn(exe, [], {
-              cwd: folder,
-              env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
-              stdio: 'ignore', windowsHide: true
+          import { createHash } from 'node:crypto';
+          import { execFileSync, spawn } from 'node:child_process';
+          import { once } from 'node:events';
+          import { setTimeout as delay } from 'node:timers/promises';
+          const version = process.env.RELEASE_VERSION;
+          const acceptance = process.env.BRIDGE_ACCEPTANCE === '1';
+          const input = path.resolve(acceptance ? 'release' : '.qa/main-ci-portable');
+          const source = path.join(input, 'CastoriceWish-Portable.exe');
+          const bytes = await fs.readFile(source);
+          const exeSha = createHash('sha256').update(bytes).digest('hex');
+          const checksums = await fs.readFile(path.join(input, 'SHA256SUMS.txt'), 'utf8');
+          assert.equal(checksums.trim().split(/\s+/)[0].toLowerCase(), exeSha);
+          const pe = JSON.parse(execFileSync('powershell.exe', [
+            '-NoProfile', '-NonInteractive', '-Command',
+            '(Get-Item -LiteralPath $env:BRIDGE_PROBE_EXE).VersionInfo | Select-Object ProductVersion,FileVersion,ProductName | ConvertTo-Json -Compress'
+          ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRIDGE_PROBE_EXE: source }, timeout: 10000 }));
+          assert.equal(pe.ProductVersion, version);
+          assert.ok([version, version+'.0'].includes(pe.FileVersion));
+          assert.equal(pe.ProductName, 'CastoriceWish');
+          const fixture = JSON.parse(await fs.readFile('tests/fixtures/storage-v1.json','utf8'));
+          const { emptyState } = await import('./src/core/index.ts');
+          const state = emptyState();
+          state.accounts = fixture.accounts;
+          state.settings.appName = 'CastoriceWish desktop acceptance v'+version;
+          state.settings.appearanceIntroSeen = true;
+          state.settings.bannerManifestUrl = 'http://127.0.0.1:1/manifest.json';
+          const scratch = await fs.mkdtemp(path.join(process.env.RUNNER_TEMP, 'cw-native-'));
+          const exe = path.join(scratch, 'CastoriceWish-Portable.exe');
+          const data = path.join(scratch, 'CastoriceWish_Data');
+          const stateFile = path.join(data, 'state.json');
+          const sentinel = path.join(data, 'sentinel.txt');
+          await fs.mkdir(data);
+          await fs.writeFile(exe, bytes);
+          await fs.writeFile(stateFile, JSON.stringify(state));
+          await fs.writeFile(sentinel, 'CastoriceWish synthetic release acceptance');
+          const checks = [];
+          const pass = name => checks.push({ name, passed: true });
+          const checkDiagnostics = async () => {
+            const text = await fs.readFile(path.join(data, 'diagnostic.jsonl'), 'utf8').catch(() => '');
+            return text.split('\n').filter(Boolean).flatMap(line => {
+              try { return [JSON.parse(line)]; } catch { return []; }
             });
-            let code;
-            child.once('exit', value => { code = value; });
-            const start = Date.now();
+          };
+          const inspect = (child, command) => execFileSync('powershell.exe', [
+            '-NoProfile', '-NonInteractive', '-Command', command
+          ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRIDGE_PROBE_PID: String(child.pid) }, timeout: 10000 }).trim();
+          async function verifyLaunch() {
+            const child = spawn(exe, [], { cwd: scratch, stdio: 'ignore', windowsHide: true });
+            const exited = once(child, 'exit');
             try {
-              while (Date.now() - start < 45000 && code === undefined) {
-                const pages = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1000) })
-                  .then(response => response.json()).catch(() => []);
-                if (pages.some(page => page.type === 'page' && page.url.includes('tauri.localhost'))) {
-                  console.log('Native WebView2 page available on', path.parse(folder).root);
-                  passed++;
-                  break;
-                }
-                await sleep(350);
+              const deadline = Date.now() + 60000;
+              let visible = false;
+              while (Date.now() < deadline && child.exitCode === null) {
+                const title = inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID -ErrorAction SilentlyContinue).MainWindowTitle');
+                if (title === state.settings.appName) { visible = true; break; }
+                await delay(400);
               }
-              const data = path.join(folder, 'CastoriceWish_Data');
-              const files = await fs.readdir(data).catch(() => []);
-              console.log(JSON.stringify({ drive: path.parse(folder).root, exitCode: code, createdProfile: files.includes('WebView2') }));
-              const logs = await fs.readFile(path.join(data,'diagnostic.jsonl'), 'utf8').catch(() => '');
-              console.log(logs.trim().split('\n').filter(Boolean).slice(-10).join('\n'));
+              assert.ok(visible, 'Production window did not load the synthetic title');
+              const events = await checkDiagnostics();
+              assert.ok(events.some(entry => entry.event === 'native.start' && entry.metrics.version === version));
+              assert.ok(events.some(entry => entry.event === 'frontend.ready'));
+              assert.match(inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID).CloseMainWindow()'), /^true$/i);
+              const [code] = await Promise.race([exited, delay(20000, null, { ref: false }).then(() => { throw new Error('Native close timed out'); })]);
+              assert.equal(code, 0);
+            } catch (error) {
+              console.log('Native startup events:', (await checkDiagnostics()).map(entry => entry.event).slice(0,30));
+              throw error;
             } finally {
-              if (code === undefined) child.kill();
+              if (child.exitCode === null) child.kill();
             }
           }
-          assert.ok(passed, 'Native WebView2 did not start on either drive');
-          '@ | node --input-type=module -
-          if ($LASTEXITCODE -ne 0) { throw 'Desktop diagnostic failed' }
+          await verifyLaunch();
+          pass('final portable EXE starts and displays the synthetic title on the native window');
+          pass('native start and frontend ready events report a successful startup');
+          pass('native CloseMainWindow exits with code zero');
+          const saved = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+          const compareRecords = accounts => accounts.map(account => ({
+            ...account, records: account.records.map(({ autoUp, ...record }) => record)
+          }));
+          assert.deepEqual(compareRecords(saved.accounts), compareRecords(state.accounts));
+          assert.equal(saved.settings.appName, state.settings.appName);
+          assert.equal(await fs.readFile(sentinel, 'utf8'), 'CastoriceWish synthetic release acceptance');
+          await verifyLaunch();
+          pass('synthetic accounts and sentinel survive close and a natural relaunch');
+          assert.equal(createHash('sha256').update(await fs.readFile(exe)).digest('hex'), exeSha);
+          if (acceptance) {
+            const manifest = JSON.parse(await fs.readFile(path.join(input,'release-manifest.json'),'utf8'));
+            assert.equal(manifest.executable.sha256, exeSha);
+            const root = '.qa/release-acceptance';
+            await fs.mkdir(root, { recursive: true });
+            await fs.writeFile(path.join(root,'run.json'), JSON.stringify({
+              version, executable: { sha256: exeSha }, archive: { sha256: manifest.archive.sha256 },
+              validation: { desktop: { passed: true, exeSha256: exeSha, uiVersion: 'v'+version, checks } }
+            }, null, 2)+'\n');
+          }
+          console.log(JSON.stringify({ version, exeSha, checks }));
+          '@ | node --import tsx --input-type=module -
+          if ($LASTEXITCODE -ne 0) { throw 'Native desktop verification failed' }
