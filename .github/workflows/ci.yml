@@ -42,8 +42,24 @@ jobs:
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --locked --manifest-path updater/Cargo.toml
-      - run: cargo test --locked --manifest-path updater/Cargo.toml --features test-trust
+      - run: npm exec -- tauri build --no-bundle --target x86_64-pc-windows-msvc -- --locked
+
+  updater:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: '1.99.0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
+      - name: Test updater in production mode
+        run: |
+          . .\scripts\dev-env.ps1
+          Get-Command cl.exe,rc.exe -ErrorAction Stop | Out-Null
+          cargo test --locked --manifest-path updater/Cargo.toml
+      - name: Test updater with isolated trust
+        run: |
+          . .\scripts\dev-env.ps1
+          cargo test --locked --manifest-path updater/Cargo.toml --features test-trust
       - run: cargo fmt --manifest-path updater/Cargo.toml --check
       - run: cargo clippy --locked --manifest-path updater/Cargo.toml --all-targets -- -D warnings
-      - run: npm exec -- tauri build --no-bundle --target x86_64-pc-windows-msvc -- --locked
