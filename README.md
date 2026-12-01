@@ -14,7 +14,7 @@
 
 ## 下载
 
-Windows 便携版请前往 [CastoriceWish.Releases](https://github.com/sirarikako/CastoriceWish.Releases/releases/latest)。
+Windows 便携版请前往 [CastoriceWish Releases](https://github.com/sirarikako/CastoriceWish/releases/latest)。
 
 解压后运行 `CastoriceWish-Portable.exe`，将程序放在有写权限的位置。需要 Windows WebView2 Runtime；用户数据默认保存在程序旁的 `CastoriceWish_Data` 中。升级时保留该目录。
 

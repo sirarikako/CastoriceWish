@@ -61,10 +61,9 @@ pub async fn verify_app_update_authorization(
     .map_err(|_| "主程序更新授权验证失败".to_string())?
 }
 
-const LATEST: &str =
-    "https://api.github.com/repos/sirarikako/CastoriceWish.Releases/releases/latest";
-const PAGES: &str = "https://sirarikako.github.io/CastoriceWish.Releases/update.json";
-const REPOSITORY: &str = "sirarikako/CastoriceWish.Releases";
+const LATEST: &str = "https://api.github.com/repos/sirarikako/CastoriceWish/releases/latest";
+const PAGES: &str = "https://sirarikako.github.io/CastoriceWish/update.json";
+pub(crate) const REPOSITORY: &str = "sirarikako/CastoriceWish";
 const LIMIT: usize = 256 * 1024;
 
 // Endpoint injection is private and used only by loopback unit tests. IPC accepts no URL or token.

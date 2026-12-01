@@ -1,10 +1,10 @@
 {
   "note": "仅用于跨语言验签测试；私钥在内存中生成后丢弃，不是发行信任根。",
-  "public_key": "GCz58iWHjR2LAf2gTeKuJwv2o7ONWf7al6gLeDsnbIA=",
+  "public_key": "bUNwTyYXrKOBBKA/gYa25IxbqP33NBbYTNQEri4q9jg=",
   "binary": "Q2FzdG9yaWNlV2lzaCBQNC0yIHN5bnRoZXRpYyBpbnRlcm9wZXJhYmlsaXR5IGZpeHR1cmU=",
   "envelope": {
     "key_id": "interop-test-only",
-    "payload": "eyJzY2hlbWEiOjEsInJlcG9zaXRvcnkiOiJzaXJhcmlrYWtvL0Nhc3RvcmljZVdpc2guUmVsZWFzZXMiLCJ2ZXJzaW9uIjoiOTkuMC4wIiwidGFnIjoidjk5LjAuMCIsInRhcmdldCI6IndpbmRvd3MteDg2XzY0IiwiYXNzZXQiOiJDYXN0b3JpY2VXaXNoLVBvcnRhYmxlLmV4ZSIsInNpemUiOjUzLCJzaGEyNTYiOiI3YzQzMTNjN2Q3NmU2ZjAxNTcxY2NjYTkyZGM1OGYxOWVkNDQ3MTY1ZjMzOTQzNzBjMjgzMzllNjU3NjlkNjhmIn0=",
-    "signature": "x+wPYcIfZ6Ofp2nD2RFS+IhCXBU4f1RQNzt7irCIarw6cCmLayFO7bdtMCIaLuM9pT1l+V0ZArVIs4GPxIyZAQ=="
+    "payload": "eyJzY2hlbWEiOjEsInJlcG9zaXRvcnkiOiJzaXJhcmlrYWtvL0Nhc3RvcmljZVdpc2giLCJ2ZXJzaW9uIjoiOTkuMC4wIiwidGFnIjoidjk5LjAuMCIsInRhcmdldCI6IndpbmRvd3MteDg2XzY0IiwiYXNzZXQiOiJDYXN0b3JpY2VXaXNoLVBvcnRhYmxlLmV4ZSIsInNpemUiOjUzLCJzaGEyNTYiOiI3YzQzMTNjN2Q3NmU2ZjAxNTcxY2NjYTkyZGM1OGYxOWVkNDQ3MTY1ZjMzOTQzNzBjMjgzMzllNjU3NjlkNjhmIn0=",
+    "signature": "Gw9Bx9oP2t42IoGtrcOmK9SwrhdY/2isoIu7durh0KD4J1JG+stF9nJ1yPFP/tmKCYWdi6mCUF9+8Z6HMnr5Cg=="
   }
 }

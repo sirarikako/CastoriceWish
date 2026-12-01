@@ -20,7 +20,7 @@ const old=await fs.readFile(path.join(root,'.qa/p4-binaries/old-0.3.3.exe')), ne
 const key=createPrivateKey({key:Buffer.from('302e020100300506032b6570042204209d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60','hex'),format:'der',type:'pkcs8'});
 const envelope={...signAppUpdate(next,'0.3.4','p4-isolated-test-v1',key),authorizations:[signAuthorization(old,'0.3.3',next,'0.3.4','p4-isolated-test-v1',key,'isolated-test')]};
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const unsigned={schemaVersion:1,product:'CastoriceWish',version:'0.3.4',tag:'v0.3.4',repository:'sirarikako/CastoriceWish.Releases',platform:'windows-x64-portable',signed:false,
+const unsigned={schemaVersion:1,product:'CastoriceWish',version:'0.3.4',tag:'v0.3.4',repository:'sirarikako/CastoriceWish',platform:'windows-x64-portable',signed:false,
   assets:[{name:'CastoriceWish-Portable.exe',size:next.length,sha256:sha(next)},{name:'CastoriceWish-Portable.zip',size:1024,sha256:'1'.repeat(64)}]};
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(fn,label,ms=30000){const end=Date.now()+ms;let error;do{try{const v=await fn();if(v)return v;}catch(e){error=e;}await delay(100);}while(Date.now()<end);throw Error(label+': '+(error||'timeout'));}
@@ -31,7 +31,7 @@ const server=createServer(async(req,res)=>{
   if(mode==='offline'){req.socket.destroy();return;}
   if(req.url==='/latest'){
     if(mode==='403'||mode==='404'){res.writeHead(Number(mode));res.end('{}');return;}
-    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({tag_name:'v0.3.4',html_url:'https://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v0.3.4',draft:false,prerelease:false,body:'P4-3 隔离签名联调',published_at:'2026-10-24T00:00:00Z'}));return;
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({tag_name:'v0.3.4',html_url:'https://github.com/sirarikako/CastoriceWish/releases/tag/v0.3.4',draft:false,prerelease:false,body:'P4-3 隔离签名联调',published_at:'2026-10-24T00:00:00Z'}));return;
   }
   if(req.url.endsWith('app-update.signed.json')){
     const e=structuredClone(envelope);if(mode==='signature')e.signature=Buffer.alloc(64).toString('base64');

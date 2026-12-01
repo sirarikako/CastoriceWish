@@ -11,7 +11,7 @@ import { preflightRemote, createDraft, inspectRelease, makePublicAssets, runPubl
 // @ts-ignore standalone signing helper
 import { signAppUpdate, signAuthorization, publicKeyBytes } from '../scripts/sign-app-update.mjs';
 
-const REPO = 'sirarikako/CastoriceWish.Releases';
+const REPO = 'sirarikako/CastoriceWish';
 const EXE = 'CastoriceWish-Portable.exe', ZIP = 'CastoriceWish-Portable.zip';
 const hash = (bytes: Buffer | string) => crypto.createHash('sha256').update(bytes).digest('hex');
 const pe = () => ({ productVersion: '0.2.49', fileVersion: '0.2.49', productName: 'CastoriceWish' });
@@ -131,12 +131,34 @@ test('正常正式包预检、公开 ZIP 清理及四项资产校验通过，原
   assert.deepEqual(await f.fingerprint(), before);
 });
 
+test('过渡版为新旧发行库导出相同的便携包和各自的更新清单', async t => {
+  const f = await fixture(t), before = await f.fingerprint();
+  const r = remote();
+  const result = await runPublication({ ...f, args: ['--prepare-bridge'], run: r.run });
+  assert.equal(result.tag, 'v0.2.49');
+  assert.deepEqual(r.calls, []);
+  for (const name of [EXE, ZIP, 'SHA256SUMS.txt']) {
+    assert.deepEqual(await fs.readFile(path.join(result.current, name)), await fs.readFile(path.join(result.legacy, name)));
+  }
+  const current = JSON.parse(await fs.readFile(path.join(result.current, 'update.json'), 'utf8'));
+  const legacy = JSON.parse(await fs.readFile(path.join(result.legacy, 'update.json'), 'utf8'));
+  assert.equal(current.repository, REPO);
+  assert.deepEqual(legacy, { ...current, repository: 'sirarikako/CastoriceWish.Releases' });
+  for (const asset of current.assets) {
+    const bytes = await fs.readFile(path.join(result.current, asset.name));
+    assert.equal(bytes.length, asset.size);
+    assert.equal(hash(bytes), asset.sha256);
+  }
+  assert.deepEqual(await f.fingerprint(), before);
+});
+
 test('P4 双层签名的五资产发布流程完整回读核验，私钥仅在测试内存中', async t => {
   const f=await fixture(t,Buffer.alloc(2048,2));
   const {privateKey}=crypto.generateKeyPairSync('ed25519'),id='production-2026-01',raw=publicKeyBytes(privateKey);
   await fs.writeFile(path.join(f.projectRoot,'src-tauri/src/update_trust.rs'),trustSource(raw,id,true));
   const envelope={...signAppUpdate(f.exe,'0.2.49',id,privateKey),authorizations:[signAuthorization(Buffer.alloc(2048,1),'0.2.48',f.exe,'0.2.49',id,privateKey)]};
   await f.save('release/app-update.signed.json',envelope);
+  await assert.rejects(runPublication({ ...f, args: ['--prepare-bridge'] }), /仅适用于当前未启用验签/);
   const before=await f.fingerprint(),r=remote();
   const result=await runPublication({...f,args:['--publish'],run:r.run,tempRoot:f.temporary});
   assert.equal(result.draft,true);assert.equal(r.state.release.assets.length,5);

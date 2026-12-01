@@ -28,7 +28,7 @@ export function signAppUpdate(binary, version, keyId, privateKey) {
   if (!/^[A-Za-z0-9._-]{1,80}$/.test(keyId)) throw Error('密钥编号无效。');
   if (!binary.length || binary.length > 512 * 1024 * 1024) throw Error('发行文件大小无效。');
   publicKeyBytes(privateKey);
-  const payload = Buffer.from(JSON.stringify({ schema: 1, repository: 'sirarikako/CastoriceWish.Releases', version, tag: `v${version}`, target: 'windows-x86_64', asset: 'CastoriceWish-Portable.exe', size: binary.length, sha256: createHash('sha256').update(binary).digest('hex') }));
+  const payload = Buffer.from(JSON.stringify({ schema: 1, repository: 'sirarikako/CastoriceWish', version, tag: `v${version}`, target: 'windows-x86_64', asset: 'CastoriceWish-Portable.exe', size: binary.length, sha256: createHash('sha256').update(binary).digest('hex') }));
   const message = Buffer.concat([SIGNING_DOMAIN, payload]);
   const signature = sign(null, message, privateKey);
   if (!verify(null, message, createPublicKey(privateKey), signature)) throw Error('签名自检失败。');
@@ -58,7 +58,7 @@ export function verifySignedRelease(envelope, binary, version, trust, helperTrus
   if (trust.schema !== 1 || helperTrust.protocolVersion !== 1) return fail();
   const payloadBytes = Buffer.from(envelope.payload,'base64');
   if (!verify(null,Buffer.concat([SIGNING_DOMAIN,payloadBytes]),known(envelope.key_id),Buffer.from(envelope.signature,'base64'))) return fail();
-  const expected = {schema:1,repository:'sirarikako/CastoriceWish.Releases',version,tag:`v${version}`,target:'windows-x86_64',asset:'CastoriceWish-Portable.exe',size:binary.length,sha256:createHash('sha256').update(binary).digest('hex')};
+  const expected = {schema:1,repository:'sirarikako/CastoriceWish',version,tag:`v${version}`,target:'windows-x86_64',asset:'CastoriceWish-Portable.exe',size:binary.length,sha256:createHash('sha256').update(binary).digest('hex')};
   const payload = JSON.parse(payloadBytes);
   if (Object.keys(payload).length !== Object.keys(expected).length || Object.entries(expected).some(([k,v]) => payload[k] !== v)) return fail();
   if (!Array.isArray(envelope.authorizations) || !envelope.authorizations.length || envelope.authorizations.length > 32) return fail();

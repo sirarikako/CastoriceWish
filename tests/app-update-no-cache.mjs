@@ -47,10 +47,10 @@ const server = createServer(async (req, res) => {
   requests.push({ scenario: current?.name, url: req.url });
   if (req.url === '/latest') {
     const version = targetVersion();
-    res.end(JSON.stringify({ tag_name: 'v' + version, html_url: `https://github.com/sirarikako/CastoriceWish.Releases/releases/tag/v${version}`, draft: false, prerelease: false, published_at: '2026-10-25T00:00:00Z', body: '更新文件清理隔离验收' }));
+    res.end(JSON.stringify({ tag_name: 'v' + version, html_url: `https://github.com/sirarikako/CastoriceWish/releases/tag/v${version}`, draft: false, prerelease: false, published_at: '2026-10-25T00:00:00Z', body: '更新文件清理隔离验收' }));
   } else if (req.url.endsWith('/update.json')) {
     const bytes = payload(), version = targetVersion();
-    res.end(JSON.stringify({ schemaVersion: 1, product: 'CastoriceWish', version, tag: 'v' + version, repository: mode === 'manifest' ? 'invalid/repo' : 'sirarikako/CastoriceWish.Releases', platform: 'windows-x64-portable', signed: false,
+    res.end(JSON.stringify({ schemaVersion: 1, product: 'CastoriceWish', version, tag: 'v' + version, repository: mode === 'manifest' ? 'invalid/repo' : 'sirarikako/CastoriceWish', platform: 'windows-x64-portable', signed: false,
       assets: [{ name: 'CastoriceWish-Portable.exe', size: bytes.length, sha256: sha(bytes) }, { name: 'CastoriceWish-Portable.zip', size: 1024, sha256: '1'.repeat(64) }] }));
   } else if (req.url.endsWith('.exe')) {
     const bytes = payload(); res.setHeader('Content-Length', bytes.length);
