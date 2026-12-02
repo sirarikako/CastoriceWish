@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/castorice-buns-icon-simple.png" alt="CastoriceWish App 图标" width="128">
+</p>
+
 # CastoriceWish
 
 一款基于 Tauri 2、React、TypeScript 和 Rust 的 Windows 原神／崩坏：星穹铁道抽卡记录工具。
