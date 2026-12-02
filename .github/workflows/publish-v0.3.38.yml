@@ -1,0 +1,80 @@
+name: Publish verified CastoriceWish v0.3.38
+run-name: Publish CastoriceWish v0.3.38 from the verified Windows artifact
+
+on:
+  push:
+    branches: [ops/publish-v0.3.38-current]
+    paths: ['.github/workflows/publish-v0.3.38.yml']
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: castoricewish-v0.3.38-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'sirarikako/CastoriceWish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: sirarikako/CastoriceWish
+      RELEASE_TAG: v0.3.38
+      RELEASE_TARGET: 1febfa2762808a9edc76da12d546d425b4aaf8e4
+    steps:
+      - name: Verify and publish the four source repository assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          artifact_id=15501267592
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id/zip" > artifact.zip
+          printf '%s  %s\n' '540510daedd4b0aefdda54f655e5b842c8f28a80d4b6f3c0a95c68490a10127d' artifact.zip | sha256sum -c -
+          assets=(CastoriceWish-Portable.exe CastoriceWish-Portable.zip SHA256SUMS.txt update.json)
+          unzip -q artifact.zip acceptance.json "${assets[@]/#/current/}"
+          jq -e '.version == "0.3.38" and .validation.desktop.passed == true and .executable.sha256 == "bcf9e1160c7856d0d9f14dbc27ee50470706a76542d170479e466a679ea0b1fd"' acceptance.json >/dev/null
+          cd current
+          sha256sum -c SHA256SUMS.txt
+          printf '%s  %s\n' 'b42a2af4382b11d3f6d278e511072df90beb23dc6c01808fc1922f99317ab13a' SHA256SUMS.txt '7b3f5e761a73d21ab27343d26d4811270b6ee13fd38144baefc5ea2059828cbf' update.json | sha256sum -c -
+          gh release list --limit 100 --json tagName,isDraft,isLatest > releases.json
+          jq -e --arg tag "$RELEASE_TAG" 'all(.[]; .isDraft or .tagName == $tag)' releases.json >/dev/null
+          release_state="$(jq -r --arg tag "$RELEASE_TAG" '.[] | select(.tagName == $tag) | .isDraft' releases.json)"
+          if [[ -z "$release_state" ]]; then
+            tag_count="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" --jq 'length')"
+            [[ "$tag_count" == 0 ]]
+            gh release create "$RELEASE_TAG" "${assets[@]}" --draft --target "$RELEASE_TARGET" \
+              --title 'CastoriceWish v0.3.38' --notes-file - <<'NOTES'
+          这是 CastoriceWish 的发行仓库过渡版。现有用户可由应用内更新；后续正式版本会在本仓库发布。
+          
+          Windows x64 便携版提供 EXE 和 ZIP。手动替换前请先退出应用，保留原有的 `CastoriceWish_Data` 目录。
+          
+          [后续版本下载](https://github.com/sirarikako/CastoriceWish/releases/latest)
+          NOTES
+            release_state=true
+          fi
+          release_id="$(gh release view "$RELEASE_TAG" --json databaseId,targetCommitish --jq "select(.targetCommitish == \"$RELEASE_TARGET\") | .databaseId")"
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/$release_id" > release.json
+          jq -e '.prerelease == false and (.assets | length == 4)' release.json >/dev/null
+          for asset in "${assets[@]}"; do
+            digest="$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            asset_id="$(jq -er --arg name "$asset" --arg digest "sha256:$digest" '.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest) | .id' release.json)"
+            gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$asset_id" > downloaded
+            cmp "$asset" downloaded
+          done
+          if [[ "$release_state" == true ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
+          for asset in "${assets[@]}"; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+              "https://github.com/$GH_REPO/releases/download/$RELEASE_TAG/$asset" -o downloaded
+            cmp "$asset" downloaded
+          done
+          tag_sha="$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')"
+          [[ "$tag_sha" == "$RELEASE_TARGET" ]]
+          [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq '.id')" == "$release_id" ]]
+      - name: Start the existing update.json Pages workflow
+        run: gh workflow run deploy-update-pages.yml --ref main
