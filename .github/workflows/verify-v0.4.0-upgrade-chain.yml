@@ -1,0 +1,263 @@
+name: Verify both public CastoriceWish upgrade hops
+run-name: Verify v0.3.36 to v0.3.38 to v0.4.0 on Windows
+
+on:
+  push:
+    branches: [ops/publish-v0.4.0]
+    paths: ['.github/workflows/verify-v0.4.0-upgrade-chain.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  online-upgrade:
+    if: github.repository == 'sirarikako/CastoriceWish'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: sirarikako/CastoriceWish
+          ref: d90f4974393da7b5e6d094ac55ee8b3e84589cc6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install the acceptance test dependencies
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+      - name: Download and verify the two official EXEs
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $exeName = 'CastoriceWish-Portable.exe'
+          $fixtures = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'castoricewish-bridge-input')
+          $old = New-Item -ItemType Directory (Join-Path $fixtures.FullName 'old')
+          $bridge = New-Item -ItemType Directory (Join-Path $fixtures.FullName 'bridge')
+          $new = New-Item -ItemType Directory (Join-Path $fixtures.FullName 'new')
+          function Get-VerifiedFixture($Directory, $Repository, $Version, $Digest) {
+            $exe = Join-Path $Directory.FullName $exeName
+            curl.exe --fail --silent --show-error --location --connect-timeout 12 --max-time 75 --retry 1 "https://github.com/$Repository/releases/download/v$Version/$exeName" --output $exe
+            if ($LASTEXITCODE -ne 0) { throw "Official EXE download failed for v$Version" }
+            if ((Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant() -ne $Digest) { throw "Official EXE digest mismatch for v$Version" }
+            if ((Get-Item $exe).VersionInfo.ProductVersion -ne $Version) { throw "Official EXE version mismatch for v$Version" }
+            @{version = $Version; executable = @{sha256 = $Digest}} | ConvertTo-Json |
+              Set-Content -LiteralPath (Join-Path $Directory.FullName 'release-manifest.json') -Encoding utf8NoBOM
+            Write-Output "Verified official EXE for v$Version"
+          }
+          Get-VerifiedFixture $old 'sirarikako/CastoriceWish.Releases' '0.3.36' 'd42203d6fb37d4cb3eaa781b1f8b91b1860505a9d4f5b117995e03c1d3805014'
+          Get-VerifiedFixture $bridge 'sirarikako/CastoriceWish.Releases' '0.3.38' 'bcf9e1160c7856d0d9f14dbc27ee50470706a76542d170479e466a679ea0b1fd'
+          Get-VerifiedFixture $new 'sirarikako/CastoriceWish' '0.4.0' 'cf087961b15fd40c96d0b272a5d55256720f2a2ea62b5cf7219a1c2b61154c09'
+          $legacyRelease = Invoke-RestMethod -Uri 'https://api.github.com/repos/sirarikako/CastoriceWish.Releases/releases/latest' -TimeoutSec 20
+          $currentRelease = Invoke-RestMethod -Uri 'https://api.github.com/repos/sirarikako/CastoriceWish/releases/latest' -TimeoutSec 20
+          if ($legacyRelease.tag_name -ne 'v0.3.38' -or $currentRelease.tag_name -ne 'v0.4.0') { throw 'The two public feeds do not expose the expected Latest versions' }
+          "CW_OLD=$($old.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CW_NEW=$($new.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Prepare an isolated synthetic archive
+        shell: pwsh
+        run: |
+          $trial = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'castoricewish-native-upgrade')
+          $portable = New-Item -ItemType Directory (Join-Path $trial.FullName 'portable')
+          $data = New-Item -ItemType Directory (Join-Path $portable.FullName 'CastoriceWish_Data')
+          $temp = New-Item -ItemType Directory (Join-Path $trial.FullName 'temp')
+          $exe = Join-Path $portable.FullName 'CastoriceWish-Portable.exe'
+          Copy-Item (Join-Path $env:CW_OLD 'CastoriceWish-Portable.exe') $exe
+          $env:CW_DATA = $data.FullName
+          @'
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          import { emptyState } from './src/core/index.ts';
+          const state = emptyState();
+          const f = JSON.parse(await fs.readFile('tests/fixtures/storage-v1.json','utf8'));
+          state.accounts = f.accounts.map(a => ({...a, records: a.records.map(({autoUp,...row}) => ({
+            ...row, ...(row.rank === 5 ? {isUp:row.game === 'starrail'} : {})
+          }))}));
+          state.settings.appName = 'CastoriceWish release bridge acceptance';
+          state.settings.appearanceIntroSeen = true;
+          state.settings.bannerManifestUrl = 'http://127.0.0.1:1/manifest.json';
+          state.bannerLibrary = f.bannerLibrary;
+          state.calibrationBackup = f.calibrationBackup;
+          await fs.writeFile(path.join(process.env.CW_DATA,'state.json'), JSON.stringify(state));
+          await fs.writeFile(path.join(process.env.CW_DATA,'sentinel.bin'),'isolated CastoriceWish upgrade sentinel');
+          '@ | node --import tsx --input-type=module -
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the synthetic archive' }
+          "CW_TRIAL=$($trial.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "CW_PORTABLE=$($portable.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "CW_DATA=$($data.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "CW_TEMP=$($temp.FullName)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "CW_EXE=$exe" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Drive both official versions through their native window
+        shell: powershell
+        timeout-minutes: 14
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+          Add-Type @'
+          using System.Runtime.InteropServices;
+          public static class NativeAcceptanceInput {
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extraInfo);
+          }
+          '@
+          $labels = '{"bridge":["\u67e5\u770b\u65b0\u7248\u672c v0.3.38","\u65b0\u7248\u672c v0.3.38"],"final":["\u67e5\u770b\u65b0\u7248\u672c v0.4.0","\u65b0\u7248\u672c v0.4.0"],"update":["\u7acb\u5373\u66f4\u65b0","\u4e0b\u8f7d\u66f4\u65b0"],"install":["\u7acb\u5373\u5b89\u88c5","\u73b0\u5728\u5b89\u88c5"],"settings":["\u8bbe\u7f6e"],"check":["\u68c0\u67e5\u66f4\u65b0"],"close":["\u5173\u95ed"],"latest":"\u5df2\u662f\u6700\u65b0\u7248\u672c"}' | ConvertFrom-Json
+          $title = 'CastoriceWish release bridge acceptance'
+          $env:TEMP = $env:CW_TEMP
+          $env:TMP = $env:CW_TEMP
+          $labelProperty = [System.Windows.Automation.AutomationElement]::NameProperty
+          $descendants = [System.Windows.Automation.TreeScope]::Descendants
+          $allCondition = [System.Windows.Automation.Condition]::TrueCondition
+          $invokePattern = [System.Windows.Automation.InvokePattern]::Pattern
+          $bridgeDigest = 'bcf9e1160c7856d0d9f14dbc27ee50470706a76542d170479e466a679ea0b1fd'
+          $newDigest = 'cf087961b15fd40c96d0b272a5d55256720f2a2ea62b5cf7219a1c2b61154c09'
+          function Wait-Value([string]$Description, [int]$Seconds, [scriptblock]$Check) {
+            $deadline = (Get-Date).AddSeconds($Seconds)
+            $lastError = $null
+            do {
+              try { $value = & $Check; if ($value) { return $value } }
+              catch { $lastError = $_.Exception.Message }
+              Start-Sleep -Milliseconds 350
+            } while ((Get-Date) -lt $deadline)
+            throw "$Description timed out. $lastError"
+          }
+          function Get-Window($Process) {
+            $Process.Refresh()
+            if ($Process.HasExited -or $Process.MainWindowTitle -ne $title -or -not $Process.MainWindowHandle) { return }
+            return [System.Windows.Automation.AutomationElement]::FromHandle($Process.MainWindowHandle)
+          }
+          function Find-Control($Window, $Names) {
+            foreach ($name in $Names) {
+              $condition = [System.Windows.Automation.PropertyCondition]::new($labelProperty, [string]$name)
+              $buttonType = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Button
+              )
+              $button = $Window.FindFirst($descendants, [System.Windows.Automation.AndCondition]::new($condition, $buttonType))
+              if ($button -and $button.Current.IsEnabled) { return $button }
+            }
+          }
+          function Invoke-Control($Control) {
+            $pattern = $null
+            $name = $Control.Current.Name
+            if ($Control.TryGetCurrentPattern($invokePattern, [ref]$pattern)) {
+              $pattern.Invoke()
+              Write-Output "Invoked control: $name" | Write-Host
+              return
+            }
+            $Control.SetFocus()
+            Start-Sleep -Milliseconds 200
+            $bounds = $Control.Current.BoundingRectangle
+            if ($Control.Current.IsOffscreen -or $bounds.IsEmpty -or $bounds.Width -lt 1 -or $bounds.Height -lt 1) {
+              throw "Control is outside the visible test window: $name"
+            }
+            $point = [System.Drawing.Point]::new([int]($bounds.Left + $bounds.Width / 2), [int]($bounds.Top + $bounds.Height / 2))
+            [System.Windows.Forms.Cursor]::Position = $point
+            [NativeAcceptanceInput]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+            [NativeAcceptanceInput]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            Write-Host "Clicked accessible control: $name"
+          }
+          function Verify-UpdateCleanup([string]$Version) {
+            $null = Wait-Value "Cleanup of update transaction after v$Version" 55 {
+              $items = @(Get-ChildItem -LiteralPath $env:CW_PORTABLE -Force | ForEach-Object Name | Sort-Object)
+              return ($items.Count -eq 2 -and $items -contains 'CastoriceWish_Data' -and $items -contains 'CastoriceWish-Portable.exe')
+            }
+          }
+          function Install-Next($Running, $Window, $Names, [string]$Version, [string]$Digest, [bool]$AllowManualCheck, [string]$SnapshotName) {
+            try { $hint = Wait-Value "Automatic public update hint for v$Version" 40 { Find-Control $Window $Names } }
+            catch {
+              if (-not $AllowManualCheck) { throw }
+              Invoke-Control (Wait-Value 'Settings button' 25 { Find-Control $Window $labels.settings })
+              Invoke-Control (Wait-Value 'Check for updates' 30 { Find-Control $Window $labels.check })
+              $hint = $null
+            }
+            if ($hint) { Invoke-Control $hint }
+            $update = Wait-Value "Update button for v$Version" 30 { Find-Control $Window $labels.update }
+            Copy-Item -LiteralPath (Join-Path $env:CW_DATA 'state.json') -Destination (Join-Path $env:CW_TRIAL $SnapshotName)
+            Invoke-Control $update
+            $installState = @{ Clicked = $false }
+            $null = Wait-Value "Download and replacement with official v$Version" 180 {
+              if ((Test-Path -LiteralPath $env:CW_EXE) -and (Get-FileHash $env:CW_EXE -Algorithm SHA256).Hash.ToLowerInvariant() -eq $Digest) { return $true }
+              if (-not $installState.Clicked -and -not $Running.HasExited) {
+                $confirm = Find-Control $Window $labels.install
+                if ($confirm) {
+                  Invoke-Control $confirm
+                  $installState.Clicked = $true
+                }
+              }
+            }
+            if (-not $Running.WaitForExit(30000)) { throw "Previous process did not exit after v$Version installation" }
+            $next = Wait-Value "New process identity for v$Version" 60 {
+              $idFile = Join-Path $env:CW_DATA '.instance.pid'
+              if (Test-Path -LiteralPath $idFile) {
+                $nextId = [int](Get-Content -LiteralPath $idFile -Raw).Trim()
+                if ($nextId -ne $Running.Id) { Get-Process -Id $nextId -ErrorAction Stop }
+              }
+            }
+            $null = $next.Handle
+            $null = Wait-Value "Native window of v$Version" 55 { Get-Window $next }
+            if ((Get-Item $env:CW_EXE).VersionInfo.ProductVersion -ne $Version) { throw "Unexpected file version after v$Version installation" }
+            Verify-UpdateCleanup $Version
+            Write-Host "Downloaded, installed, restarted and cleaned up v$Version (PID $($next.Id))"
+            return $next
+          }
+          $old = Start-Process -FilePath $env:CW_EXE -WorkingDirectory $env:CW_PORTABLE -PassThru
+          $bridge = $null
+          $final = $null
+          $window = $null
+          try {
+            $window = Wait-Value 'Official v0.3.36 native window' 55 { Get-Window $old }
+            $bridge = Install-Next $old $window $labels.bridge '0.3.38' $bridgeDigest $false 'before.json'
+            $window = Get-Window $bridge
+            $final = Install-Next $bridge $window $labels.final '0.4.0' $newDigest $true 'bridge.json'
+            $window = Get-Window $final
+            Invoke-Control (Wait-Value 'Settings button in v0.4.0' 25 { Find-Control $window $labels.settings })
+            Invoke-Control (Wait-Value 'Check for updates in v0.4.0' 30 { Find-Control $window $labels.check })
+            $null = Wait-Value 'v0.4.0 reports Latest from the source repository' 35 {
+              foreach ($element in $window.FindAll($descendants, $allCondition)) {
+                if ($element.Current.Name -like "*$($labels.latest)*v0.4.0*") { return $true }
+              }
+            }
+            Invoke-Control (Wait-Value 'Normal close button' 20 { Find-Control $window $labels.close })
+            if (-not $final.WaitForExit(30000) -or $final.ExitCode -ne 0) { throw 'v0.4.0 did not exit cleanly' }
+            $null = Wait-Value 'Isolated TEMP directory cleanup' 30 {
+              return @(Get-ChildItem -LiteralPath $env:CW_TEMP -Force).Count -eq 0
+            }
+            Write-Host 'v0.4.0 reported Latest, exited normally and left the isolated TEMP directory clean'
+          } catch {
+            if ($window) {
+              Write-Host 'Visible accessible control names at the failed step:'
+              foreach ($element in $window.FindAll($descendants, $allCondition) | Select-Object -First 85) {
+                try { Write-Host ($element.Current.Name) } catch { }
+              }
+            }
+            throw
+          } finally {
+            foreach ($process in @($old,$bridge,$final)) {
+              if ($process -and -not $process.HasExited) {
+                $null = $process.CloseMainWindow()
+                if (-not $process.WaitForExit(5000)) { taskkill.exe /PID $process.Id /T /F | Out-Null }
+              }
+            }
+          }
+      - name: Compare the archived state after the verified upgrade
+        shell: pwsh
+        run: |
+          @'
+          import assert from 'node:assert/strict';
+          import path from 'node:path';
+          import fs from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const before=JSON.parse(await fs.readFile(path.join(process.env.CW_TRIAL,'before.json'),'utf8'));
+          const bridge=JSON.parse(await fs.readFile(path.join(process.env.CW_TRIAL,'bridge.json'),'utf8'));
+          const after=JSON.parse(await fs.readFile(path.join(process.env.CW_DATA,'state.json'),'utf8'));
+          for (const upgraded of [bridge,after]) {
+            assert.deepEqual(upgraded.accounts,before.accounts);
+            assert.deepEqual(upgraded.bannerLibrary?.manual,before.bannerLibrary?.manual);
+            assert.deepEqual(upgraded.calibrationBackup,before.calibrationBackup);
+          }
+          assert.equal(await fs.readFile(path.join(process.env.CW_DATA,'sentinel.bin'),'utf8'),'isolated CastoriceWish upgrade sentinel');
+          assert.equal(createHash('sha256').update(await fs.readFile(process.env.CW_EXE)).digest('hex'),'cf087961b15fd40c96d0b272a5d55256720f2a2ea62b5cf7219a1c2b61154c09');
+          console.log('PASS: both online upgrade hops, preserved accounts, manual markings, calibration backup and sentinel');
+          '@ | node --input-type=module -
+          if ($LASTEXITCODE -ne 0) { throw 'Upgraded archive did not pass validation' }
