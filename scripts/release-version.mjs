@@ -27,7 +27,9 @@ export function collectAllocatedReleaseVersions(runs, currentRunId, targetVersio
     if (!Number.isSafeInteger(run.id)) throw new Error('发行运行身份无效');
     if (run.id === currentRunId) continue;
     const match = /^Release v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$/.exec(run.display_title);
-    if (!match || compare(match[1], targetVersion) < 0) continue;
+    // Historical titles are untrusted dispatch inputs; ignore unsupported versions.
+    if (!match || !match[1].split('.').map(Number).every(Number.isSafeInteger)) continue;
+    if (compare(match[1], targetVersion) < 0) continue;
     const jobs = readJobs(run.id);
     if (!Array.isArray(jobs)) throw new Error('发行作业历史无效');
     if (jobs.some(job => job.name === 'package' && job.steps?.some(step =>
