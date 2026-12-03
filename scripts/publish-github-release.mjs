@@ -38,7 +38,15 @@ function checkZipEntries(archive, expected) {
   'ZIP 含非标准文件、目录或危险路径，禁止发布');
 }
 
-async function checkAcceptance(projectRoot, m) {
+const NATIVE_STARTUP_CHECKS = [
+  'final portable EXE starts and displays the synthetic title on the native window',
+  'native start and frontend ready events report a successful startup',
+  'native CloseMainWindow exits with code zero',
+  'synthetic accounts and sentinel survive close and a natural relaunch'
+];
+
+async function checkAcceptance(projectRoot, m, acceptanceMode) {
+  assert(['desktop', 'native-startup'].includes(acceptanceMode), '未知发行验收模式');
   const history = await json(path.join(projectRoot, 'docs/RELEASES.json'));
   const attempt = history.attempts?.findLast(item => item.version === m.version);
   assert(attempt?.status === '校验并发布完成' && attempt.outputDirectory === 'release'
@@ -54,16 +62,26 @@ async function checkAcceptance(projectRoot, m) {
     if (!name.endsWith('.json')) continue;
     const report = await json(path.join(directory, name));
     if (report.version !== m.version) continue;
-    const desktop = report.validation?.desktop;
-    if (report.executable?.sha256 === m.executable.sha256 && report.archive?.sha256 === m.archive.sha256
-      && desktop?.passed === true && desktop.exeSha256 === m.executable.sha256
-      && desktop.uiVersion === 'v'+m.version && desktop.checks?.length > 0
-      && desktop.checks.every(check => check.passed === true)) accepted = true;
+    if (report.executable?.sha256 !== m.executable.sha256 || report.archive?.sha256 !== m.archive.sha256) continue;
+    if (acceptanceMode === 'desktop') {
+      const desktop = report.validation?.desktop;
+      if (desktop?.passed === true && desktop.exeSha256 === m.executable.sha256
+        && desktop.uiVersion === 'v'+m.version && desktop.checks?.length > 0
+        && desktop.checks.every(check => check.passed === true)) accepted = true;
+    } else {
+      const native = report.validation?.nativeStartup;
+      if (native?.passed === true && native.exeSha256 === m.executable.sha256
+        && native.peVersion === m.version && Array.isArray(native.nativeVersions)
+        && native.nativeVersions.length === 2 && native.nativeVersions.every(version => version === m.version)
+        && Array.isArray(native.checks) && native.checks.length === NATIVE_STARTUP_CHECKS.length
+        && native.checks.every(check => check.passed === true)
+        && NATIVE_STARTUP_CHECKS.every(name => native.checks.some(check => check.name === name))) accepted = true;
+    }
   }
-  assert(accepted, '缺少同版本、同哈希的最终 EXE 桌面验收记录');
+  assert(accepted, acceptanceMode === 'desktop' ? '缺少同版本、同哈希的最终 EXE 桌面验收记录' : '缺少同版本、同哈希的最终 EXE 原生启动验收记录');
 }
 
-export async function inspectRelease({ projectRoot = root, releaseDir = path.join(projectRoot, 'release'), inspectPe = readPeVersion } = {}) {
+export async function inspectRelease({ projectRoot = root, releaseDir = path.join(projectRoot, 'release'), inspectPe = readPeVersion, acceptanceMode = 'desktop' } = {}) {
   assert(path.resolve(releaseDir) === path.resolve(projectRoot, 'release'), '只允许项目标准 release 目录，禁止诊断目录');
   assert(!(await fs.lstat(releaseDir)).isSymbolicLink(), '发行目录不能为链接');
   for (const name of INPUTS) {
@@ -109,7 +127,7 @@ export async function inspectRelease({ projectRoot = root, releaseDir = path.joi
   assert(innerSums === `${exeHash}  ${EXE}`, 'ZIP 内 EXE 校验文件不一致');
   for (const name of TEXTS) assert((await archive.file(name).async('nodebuffer')).equals(await fs.readFile(path.join(releaseDir, name))), 'ZIP 内说明或许可不一致');
   assert((await archive.file(TEXTS[0]).async('string')).includes('v'+pkg.version), '中文说明版本不一致');
-  await checkAcceptance(projectRoot, m);
+  await checkAcceptance(projectRoot, m, acceptanceMode);
   let signed;
   const policy = await readReleaseTrust(projectRoot);
   if (policy.enabled) {
