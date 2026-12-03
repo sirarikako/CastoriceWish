@@ -49,7 +49,11 @@ npm run dist
 node tests/verify-portable-release.mjs
 ```
 
-打包前检查 [许可证归档](../licenses/README.md)。脚本按 `package.json`、已有产物和 [RELEASES.json](RELEASES.json) 的最高版本选择新版本，同步 npm/Cargo/Tauri/PE 版本；每次发行尝试递增版本，不使用强制版本参数重用旧版。
+打包前检查 [许可证归档](../licenses/README.md)。正式发行及更新专项打包每次分配一个未使用的新版本号，默认递增第三段（patch，如 0.4.0 → 0.4.1 → 0.4.2）；即使未发布或构建失败，已分配的版本也不重用。较大的版本调整由维护者明确决定。普通 PR、CI 便携验收包不递增版本，以提交 SHA 区分。
+
+[RELEASES.json](RELEASES.json) 的 `latestVersion` 是已知分配版本的下限，`attempts` 是实际本地打包记录，不是公开发行历史。已正式发布的版本以 [GitHub Releases](https://github.com/sirarikako/CastoriceWish/releases) 为准；分配前核对公开标签、源码版本、本地打包记录和已有产物，确保目标高于已分配的版本。不得凭空补写历史打包或验收记录。正式发行完成后，将已知版本下限同步回 main；保留本地实际记录，不将内部运行资料作为公开发行历史提交。
+
+先在源码中预置本次新版本，合并版本准备 PR 后再进行正式打包；脚本会在首次打包时使用尚未占用的预置版本，若已有尝试记录则递增。同步 npm/Cargo/Tauri/PE 版本。禁止通过强制版本参数重用旧版；若打包失败或版本发生变化，先同步新的目标版本至 main，再从对应提交重新打包。
 
 脚本重新获取并校验完整的 PolyxiaBannerData v1 manifest 和双游戏数据，嵌入离线快照，记录来源、生成时间和摘要。产物先在独立暂存目录验证，再写入 `release/`：固定文件名的 EXE、ZIP、中文说明、许可、内部清单和 SHA-256。主程序自动构建并嵌入助手，不另外交付 Setup。
 
@@ -95,7 +99,9 @@ npm run release:publish -- --publish
 
 目标固定为 `sirarikako/CastoriceWish`。脚本拒绝同名 Tag/Release，创建 Draft，回下载校验附件；不会自动公开或设为 Latest。发布者在复核后决定正式发布，并同步官方 Pages 备用 `update.json`，核对公开附件摘要。不要为本地构建修改正式更新来源或签名策略；当前策略见 [更新协议](../updater/PROTOCOL.md)。
 
-## 从旧发行库切换
+## 旧发行库迁移（已完成，仅供维护参考）
+
+已完成 0.3.36 → 0.3.38 → 0.4.0 升级验收。后续日常开发和发行仅使用 `sirarikako/CastoriceWish`，不向旧发行库重复发布，也不改动 Legacy 源码。旧发行库保留 0.3.38 过渡包、更新清单及 Pages，以便尚未迁移的用户升级；不删除旧附件或关闭过渡入口。以下为历史迁移操作，仅在维护者明确要求排查或恢复过渡时参考。
 
 旧发行库的已装版本仍从旧地址检查和下载。过渡版使用高于旧库 Latest 和已打包版本的新版本号，先按上文完成一次正式打包及最终 EXE 验收，然后执行：
 
@@ -107,7 +113,7 @@ npm run release:publish -- --prepare-bridge
 
 先发布 `current` 到源码仓库，核对 Latest 和匿名下载摘要。源码仓库的 Pages 发布源设为 GitHub Actions。确认其工作流输出的备用清单与 Release 附件一致后，再将 `legacy` 附件作为旧库同版本的最后一次发行，并确认旧 Pages 同步。两边的 Release 说明均指向 [新下载入口](https://github.com/sirarikako/CastoriceWish/releases/latest)。
 
-用旧版正式 EXE 和合成数据验收迁移。在 Windows 上运行 `node --import tsx tests/app-update-public.mjs --bridge --old <旧版目录> --new <过渡版目录>`，两个目录使用对应的 EXE 和 `release-manifest.json`。确认旧版从旧库升级、重启后能查到新库的过渡版、数据保留且更新临时文件清理。旧库先继续保留过渡附件和 Pages，待确认升级可用后再归档。后续版本只通过源码仓库发布。若旧版升级验收失败，将旧库先前的稳定版重新设为 Latest 并手动同步旧 Pages。已经升级的用户可使用保留的数据备份恢复，或等待更高版本修复。
+用旧版正式 EXE 和合成数据验收迁移。在 Windows 上运行 `node --import tsx tests/app-update-public.mjs --bridge --old <旧版目录> --new <过渡版目录>`，两个目录使用对应的 EXE 和 `release-manifest.json`。确认旧版从旧库升级、重启后能查到新库的过渡版、数据保留且更新临时文件清理。旧库继续保留过渡附件和 Pages；归档或关闭入口前须另行确认对尚未迁移用户的影响。后续版本只通过源码仓库发布。若旧版升级验收失败，将旧库先前的稳定版重新设为 Latest 并手动同步旧 Pages。已经升级的用户可使用保留的数据备份恢复，或等待更高版本修复。
 
 ## 源码与运行资料
 
