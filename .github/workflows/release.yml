@@ -75,7 +75,7 @@ jobs:
           const repo = process.env.GH_REPO;
           const pages = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint, '--paginate', '--slurp'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
           const runs = pages(`repos/${repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=main&per_page=100`).flatMap(page => page.workflow_runs);
-          const versions = collectAllocatedReleaseVersions(runs, Number(process.env.GITHUB_RUN_ID), id =>
+          const versions = collectAllocatedReleaseVersions(runs, Number(process.env.GITHUB_RUN_ID), process.env.RELEASE_VERSION, id =>
             pages(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`).flatMap(page => page.jobs));
           for (const version of versions) console.log('v'+version);
           JS
@@ -142,6 +142,7 @@ jobs:
           import { execFileSync, spawn } from 'node:child_process';
           import { once } from 'node:events';
           import { setTimeout as delay } from 'node:timers/promises';
+          import { waitForNativeStartup } from './tests/release-native-probe.mjs';
           const version = process.env.RELEASE_VERSION;
           const acceptance = process.env.BRIDGE_ACCEPTANCE === '1';
           const input = path.resolve(acceptance ? 'release' : '.qa/main-ci-portable');
@@ -176,35 +177,33 @@ jobs:
           const checks = [];
           const pass = name => checks.push({ name, passed: true });
           const checkDiagnostics = async () => {
-            const text = await fs.readFile(path.join(data, 'diagnostic.jsonl'), 'utf8').catch(() => '');
-            return text.split('\n').filter(Boolean).flatMap(line => {
+            const texts = await Promise.all(['diagnostic.previous.jsonl', 'diagnostic.jsonl'].map(name =>
+              fs.readFile(path.join(data, name), 'utf8').catch(error => {
+                if (error.code === 'ENOENT') return '';
+                throw error;
+              })));
+            return texts.flatMap(text => text.split('\n').filter(Boolean).flatMap(line => {
               try { return [JSON.parse(line)]; } catch { return []; }
-            });
+            }));
           };
-          const inspect = (child, command) => execFileSync('powershell.exe', [
+          const inspect = (child, command, timeout = 10000) => execFileSync('powershell.exe', [
             '-NoProfile', '-NonInteractive', '-Command', command
-          ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRIDGE_PROBE_PID: String(child.pid) }, timeout: 10000 }).trim();
+          ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRIDGE_PROBE_PID: String(child.pid) }, timeout }).trim();
           async function verifyLaunch() {
-            const previousEventCount = (await checkDiagnostics()).length;
+            const launchedAt = Date.now();
             const child = spawn(exe, [], { cwd: scratch, stdio: 'ignore', windowsHide: true });
             const exited = once(child, 'exit');
             try {
-              const deadline = Date.now() + 60000;
-              let visible = false;
-              while (Date.now() < deadline && child.exitCode === null) {
-                const title = inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID -ErrorAction SilentlyContinue).MainWindowTitle');
-                if (title === state.settings.appName) { visible = true; break; }
-                await delay(400);
-              }
-              assert.ok(visible, 'Production window did not load the synthetic title');
-              const events = (await checkDiagnostics()).slice(previousEventCount);
-              const startup = events.find(entry => entry.event === 'native.start');
-              assert.equal(startup?.metrics?.version, version);
-              assert.ok(events.some(entry => entry.event === 'frontend.ready'));
+              const nativeVersion = await waitForNativeStartup({
+                pid: child.pid, launchedAt, expectedTitle: state.settings.appName, expectedVersion: version,
+                isRunning: () => child.exitCode === null && child.signalCode === null,
+                readTitle: remaining => inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID -ErrorAction SilentlyContinue).MainWindowTitle', Math.min(10000, remaining)),
+                readEvents: checkDiagnostics
+              });
               assert.match(inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID).CloseMainWindow()'), /^true$/i);
               const [code] = await Promise.race([exited, delay(20000, null, { ref: false }).then(() => { throw new Error('Native close timed out'); })]);
               assert.equal(code, 0);
-              return startup.metrics.version;
+              return nativeVersion;
             } catch (error) {
               console.log('Native startup events:', (await checkDiagnostics()).map(entry => entry.event).slice(0,30));
               throw error;
