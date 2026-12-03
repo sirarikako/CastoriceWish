@@ -23,8 +23,11 @@ function Start-App {
     $probe.Start()
     $script:port = $probe.LocalEndpoint.Port
     $probe.Stop()
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--disable-gpu --remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
-    $script:app = Start-Process $exe -WorkingDirectory $work -PassThru
+    $start = [Diagnostics.ProcessStartInfo]::new($exe)
+    $start.UseShellExecute = $false
+    $start.WorkingDirectory = $work
+    $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+    $script:app = [Diagnostics.Process]::Start($start)
 }
 function Press-Button([string]$action) {
     Write-Host "Desktop action $action (pid $($app.Id), port $port)"
