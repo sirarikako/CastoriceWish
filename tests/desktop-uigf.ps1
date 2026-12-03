@@ -1,6 +1,9 @@
 # Requires an interactive Windows desktop with WebView2. Only touches an isolated synthetic archive.
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
+Start-Transcript -Path .qa/uigf-desktop.log
+$node = (Get-Command node.exe).Source
+Write-Host "Node: $node" 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $tree = [System.Windows.Automation.TreeScope]
 $element = [System.Windows.Automation.AutomationElement]

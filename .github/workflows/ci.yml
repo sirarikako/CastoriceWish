@@ -21,7 +21,18 @@ jobs:
           run-id: 47048436441
           path: .qa/ci-portable
       - shell: pwsh
-        run: ./tests/desktop-uigf.ps1 -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review
+        run: |
+          $root = (Get-Location).Path
+          $task = 'CastoriceWish-UIGF-test'
+          $action = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument "-NoProfile -File `"$root/tests/desktop-uigf.ps1`" -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review" -WorkingDirectory $root
+          $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+          Register-ScheduledTask -TaskName $task -Action $action -Principal $principal | Out-Null
+          try {
+            Start-ScheduledTask -TaskName $task
+            do { Start-Sleep -Seconds 2 } while ((Get-ScheduledTask -TaskName $task).State -eq 'Running')
+            Get-Content .qa/uigf-desktop.log -Tail 160 -ErrorAction SilentlyContinue
+            if ((Get-ScheduledTaskInfo $task).LastTaskResult -ne 0) { throw "Desktop acceptance failed" }
+          } finally { Unregister-ScheduledTask -TaskName $task -Confirm:$false }
       - uses: actions/upload-artifact@v4
         with:
           name: UIGF-v4.2-review
