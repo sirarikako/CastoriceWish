@@ -16,9 +16,9 @@ let observed;
 try {
   while (Date.now() < deadline) {
     if (!cdp.ws) {
-      const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json()).catch(() => []);
+      const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json()).catch(error => { observed = String(error.cause || error); return []; });
       const page = pages.find(p => p.type === 'page' && p.url.includes('tauri.localhost'));
-      if (!page) { observed = pages.map(p => [p.type, p.url]); await delay(250); continue; }
+      if (!page) { if (pages.length) observed = pages.map(p => [p.type, p.url]); await delay(250); continue; }
       await cdp.open(page.webSocketDebuggerUrl);
     }
     const result = await cdp.eval(`(() => {

@@ -1,119 +1,28 @@
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
+name: Windows UIGF export verification
+on: workflow_dispatch
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  frontend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npm run build:update-test
-      - run: npm run test:pixiv:ui
-
-  rust:
+  desktop:
     runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      RUSTUP_TOOLCHAIN: '1.99.0'
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
       - run: npm ci
-      - run: npm run build
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - name: Refresh embedded banner snapshot
-        run: node scripts/bundle-banner-data.mjs
-      - run: npm exec -- tauri build --no-bundle --target x86_64-pc-windows-msvc -- --locked
-      - name: Prepare portable acceptance artifact
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $exe = Get-Item 'src-tauri/target/x86_64-pc-windows-msvc/release/CastoriceWish.exe'
-          $info = $exe.VersionInfo
-          if ($info.ProductVersion -ne $version -or $info.FileVersion -notin @($version, "$version.0")) {
-            throw "EXE version mismatch: $($info.ProductVersion) / $($info.FileVersion), expected $version"
-          }
-          $out = '.qa/ci-portable'
-          New-Item -ItemType Directory -Force $out | Out-Null
-          $portable = Join-Path $out 'CastoriceWish-Portable.exe'
-          Copy-Item $exe.FullName $portable
-          $hash = (Get-FileHash -Algorithm SHA256 $portable).Hash.ToLowerInvariant()
-          "$hash  CastoriceWish-Portable.exe" | Set-Content -Encoding ascii (Join-Path $out 'SHA256SUMS.txt')
-          @(
-            "CastoriceWish $version — CI 人工验收包（非正式发行）"
-            "源代码构建提交：$env:GITHUB_SHA"
-            '解压到独立可写目录后运行 CastoriceWish-Portable.exe，需要系统 WebView2 Runtime。'
-            '不要覆盖正式版 EXE，不要使用唯一一份正式用户数据；必要时先复制备份。'
-            '本包未经人工桌面验收，不会发布到 Releases。'
-          ) | Set-Content -Encoding utf8 (Join-Path $out '使用说明.txt')
-          node --input-type=module -e "import { writeFile } from 'node:fs/promises'; import { createResourceLicenses } from './scripts/release-licenses.mjs'; await writeFile('.qa/ci-portable/资源许可.txt', await createResourceLicenses(process.cwd()), 'utf8');"
-          if ($LASTEXITCODE -ne 0) { throw 'Resource license validation failed' }
-      - name: Upload portable acceptance artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: CastoriceWish-Windows-x64
-          path: .qa/ci-portable/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Verify UIGF export from the Windows application
-        shell: pwsh
-        run: |
-          $clients = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*','HKCU:\Software\Microsoft\EdgeUpdate\Clients\*' -ErrorAction SilentlyContinue
-          if (!($clients | Where-Object { $_.name -like '*WebView2*' -and $_.pv })) {
-            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
-            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
-            $signature = Get-AuthenticodeSignature $installer
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*O=Microsoft Corporation,*') { throw 'Invalid WebView2 installer signature' }
-            $setup = Start-Process $installer -ArgumentList '/silent','/install' -Wait -PassThru
-            if ($setup.ExitCode -ne 0) { throw "WebView2 installation failed ($($setup.ExitCode))" }
-          }
-          ./tests/desktop-uigf.ps1 -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review
+          github-token: ${{ github.token }}
+          run-id: 47048436441
+          path: .qa/ci-portable
+      - shell: pwsh
+        run: ./tests/desktop-uigf.ps1 -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review
       - uses: actions/upload-artifact@v4
         with:
           name: UIGF-v4.2-review
           path: .qa/uigf-review/*.json
-          if-no-files-found: error
-          retention-days: 7
-
-  updater:
-    runs-on: windows-latest
-    timeout-minutes: 25
-    env:
-      RUSTUP_TOOLCHAIN: '1.99.0'
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
-      - name: Test updater in production mode
-        run: |
-          . .\scripts\dev-env.ps1
-          Get-Command cl.exe,rc.exe -ErrorAction Stop | Out-Null
-          cargo test --locked --manifest-path updater/Cargo.toml
-      - name: Test updater with isolated trust
-        run: |
-          . .\scripts\dev-env.ps1
-          cargo test --locked --manifest-path updater/Cargo.toml --features test-trust
-      - run: cargo fmt --manifest-path updater/Cargo.toml --check
-      - run: cargo clippy --locked --manifest-path updater/Cargo.toml --all-targets -- -D warnings

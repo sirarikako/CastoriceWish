@@ -23,10 +23,11 @@ function Start-App {
     $probe.Start()
     $script:port = $probe.LocalEndpoint.Port
     $probe.Stop()
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--disable-gpu --remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
     $script:app = Start-Process $exe -WorkingDirectory $work -PassThru
 }
 function Press-Button([string]$action) {
+    Write-Host "Desktop action $action (pid $($app.Id), port $port)"
     node "$PSScriptRoot/helpers/uigf-button.mjs" $port $action
     if ($LASTEXITCODE -ne 0) { throw "WebView2 action failed: $action, window: $($app.MainWindowTitle)" }
 }
@@ -48,7 +49,7 @@ function Close-App {
     Press-Button 'close'
     if (!$app.WaitForExit(30000)) { throw 'Archive did not finish closing' }
 }
-$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
+$work = (New-Item -ItemType Directory -Path (Join-Path (Split-Path (Resolve-Path $Executable)) ([guid]::NewGuid()))).FullName
 $data = New-Item -ItemType Directory -Path (Join-Path $work 'CastoriceWish_Data')
 $exe = Join-Path $work 'CastoriceWish.exe'
 Copy-Item $Executable $exe
@@ -86,6 +87,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Desktop export validation failed' }
 } catch {
     if ($app) { Write-Host "Application window: $($app.MainWindowTitle)" }
+    Get-Content (Join-Path $data 'diagnostic.jsonl') -Tail 30 -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$work*" } | Select-Object ProcessId,CommandLine | Format-List
+    Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Format-Table
     Get-ChildItem $data -Name | Write-Host
     throw
 } finally {
