@@ -72,9 +72,18 @@ function Select-File([string]$title, [string]$file) {
         Find-Property $window ($tree::Descendants) ($element::NameProperty) $title
     }
     Write-Host "Found native dialog $title"
-    $edit = Wait-For 'native filename edit' { Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1001' }
+    $edit = Wait-For 'native filename edit' {
+        $edits = $dialog.FindAll($tree::Descendants, [System.Windows.Automation.PropertyCondition]::new(
+            $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
+        $edits | Where-Object {
+            $_.Current.IsEnabled -and ($_.Current.AutomationId -eq '1148' -or $_.Current.Name -match 'File name|文件名')
+        } | Select-Object -First 1
+    }
     $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($file)
-    $confirm = Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1'
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button),
+        [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, '1'))
+    $confirm = Wait-For 'native confirmation button' { $dialog.FindFirst($tree::Descendants, $condition) }
     $confirm.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Close-App {
