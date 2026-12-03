@@ -1,7 +1,10 @@
 name: Formal Windows Release
-run-name: Release v${{ inputs.version }}
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release v{0}', inputs.version) || 'Validate release workflow' }}
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -19,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: castoricewish-formal-release
+  group: castoricewish-formal-release-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -29,8 +32,21 @@ env:
   GH_REPO: sirarikako/CastoriceWish
 
 jobs:
+  lint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate workflow syntax and expressions
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/release.yml
+
   preflight:
-    if: github.repository == 'sirarikako/CastoriceWish' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'sirarikako/CastoriceWish' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -232,7 +248,7 @@ jobs:
 
   publish:
     needs: package
-    if: inputs.publish && github.repository == 'sirarikako/CastoriceWish' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'sirarikako/CastoriceWish' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
