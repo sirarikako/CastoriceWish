@@ -50,3 +50,26 @@ test('version preflight queries only equal or greater versions, using numeric pa
   assert.deepEqual(queried, [4,5,6]);
   assert.deepEqual(allocated, ['0.4.10','0.4.11','0.5.0']);
 });
+
+test('unsupported historical versions do not block a valid release or trigger jobs queries', () => {
+  const runs = [
+    '0.4.9007199254740992', '0.9007199254740992.1', '9007199254740992.4.1',
+    '0.4.'+'9'.repeat(400), '0.4.0', '0.4.1', '0.4.9007199254740991'
+  ].map((version, i) => ({
+    id: i+1, display_title: 'Release v'+version, event: 'workflow_dispatch', head_branch: 'main'
+  }));
+  const queried: number[] = [];
+  const readJobs = (id: number) => {
+    queried.push(id);
+    return [{ name: 'package', steps: [{ name: 'Allocate version for packaging', started_at: '2026-12-03T00:00:00Z', conclusion: 'success' }] }];
+  };
+  assert.deepEqual(collectAllocatedReleaseVersions(runs.slice(0,4), 99, '0.4.1', readJobs), []);
+  assert.deepEqual(queried, []);
+  assert.deepEqual(collectAllocatedReleaseVersions(runs, 99, '0.4.1', readJobs), ['0.4.1','0.4.9007199254740991']);
+  assert.deepEqual(queried, [6,7]);
+  queried.length = 0;
+  for (const target of ['0.4.9007199254740992','0.9007199254740992.1','9007199254740992.4.1']) {
+    assert.throws(() => collectAllocatedReleaseVersions(runs, 99, target, readJobs), /发行版本超出安全整数范围/);
+  }
+  assert.deepEqual(queried, []);
+});
