@@ -300,7 +300,7 @@ export default function App() {
       const updatedAt = new Date().toISOString();
       const incoming = importRecords(text).map(account => ({ ...account, updatedAt }));
       const count = incoming.reduce((n, a) => n + a.records.length, 0);
-      if (!count) throw new Error('文件中没有可导入的抽卡记录。');
+      if (!incoming.length) { toast('文件中没有原神或星铁账号。', 'info'); return; }
       const merged = mergeAccounts(state.accounts, incoming);
       const oldTotal = state.accounts.reduce((n, a) => n + a.records.length, 0);
       const newTotal = merged.reduce((n, a) => n + a.records.length, 0);

@@ -19,35 +19,33 @@ function Wait-For($description, [scriptblock]$probe) {
     throw "Timed out waiting for $description"
 }
 function Start-App {
+    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $probe.Start()
+    $script:port = $probe.LocalEndpoint.Port
+    $probe.Stop()
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
     $script:app = Start-Process $exe -WorkingDirectory $work -PassThru
-    $script:window = Wait-For 'application window' {
-        $app.Refresh()
-        if ($app.HasExited) { throw "Application exited: $($app.ExitCode)" }
-        if ($app.MainWindowHandle -ne 0) { $element::FromHandle($app.MainWindowHandle) }
-    }
 }
-function Press-Button($parent, [string]$name) {
-    $condition = [System.Windows.Automation.AndCondition]::new(
-        [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button),
-        [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name))
-    $button = Wait-For "button $name" {
-        $match = $parent.FindFirst($tree::Descendants, $condition)
-        if ($match -and $match.Current.IsEnabled) { $match }
-    }
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+function Press-Button([string]$action) {
+    node "$PSScriptRoot/helpers/uigf-button.mjs" $port $action
+    if ($LASTEXITCODE -ne 0) { throw "WebView2 action failed: $action, window: $($app.MainWindowTitle)" }
 }
 function Select-File([string]$title, [string]$file) {
     $dialog = Wait-For $title {
-        $match = Find-Property $root $tree::Children $element::NameProperty $title
-        if ($match -and $match.Current.ProcessId -eq $app.Id) { $match }
+        $app.Refresh()
+        $match = Find-Property $root ($tree::Children) ($element::NameProperty) $title
+        if ($match -and $match.Current.ProcessId -eq $app.Id) { return $match }
+        if ($app.MainWindowHandle -ne 0) {
+            Find-Property ($element::FromHandle($app.MainWindowHandle)) ($tree::Descendants) ($element::NameProperty) $title
+        }
     }
-    $edit = Wait-For 'native filename edit' { Find-Property $dialog $tree::Descendants $element::AutomationIdProperty '1001' }
+    $edit = Wait-For 'native filename edit' { Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1001' }
     $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($file)
-    $confirm = Find-Property $dialog $tree::Descendants $element::AutomationIdProperty '1'
+    $confirm = Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1'
     $confirm.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Close-App {
-    Press-Button $window '关闭'
+    Press-Button 'close'
     if (!$app.WaitForExit(30000)) { throw 'Archive did not finish closing' }
 }
 $work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
@@ -57,7 +55,7 @@ Copy-Item $Executable $exe
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $sample = Join-Path $output 'UIGF-v4.2-synthetic.json'
 $state = Get-Content "$PSScriptRoot/fixtures/storage-v1.json" -Raw | ConvertFrom-Json -AsHashtable
-$state.accounts = @()
+$state = @{ version = 1; accounts = @(); settings = $state.settings; updatedAt = $null }
 $state.settings.appearanceIntroSeen = $true
 $state.settings.bannerManifestUrl = 'http://127.0.0.1:0/public/v1/manifest.json'
 $archive = Join-Path $data 'state.json'
@@ -70,22 +68,26 @@ $inputData = @{
     hkrpg=@(@{uid='1'; timezone=-5; list=@($common + @{gacha_type='21'; gacha_id='00123'})})
 }
 $inputData | ConvertTo-Json -Depth 8 | Set-Content $inputFile -Encoding utf8NoBOM
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
+
 try {
     Start-App
-    Press-Button $window '设置'
-    Press-Button $window '导入'
+    Press-Button 'settings'
+    Press-Button 'import'
     Select-File '导入 UIGF / SRGF 抽卡记录' $inputFile
     Wait-For 'two saved accounts' { (Get-Content $archive -Raw | ConvertFrom-Json).accounts.Count -eq 2 } | Out-Null
     Close-App
     Start-App
-    Press-Button $window '设置'
-    Press-Button $window '导出'
+    Press-Button 'settings'
+    Press-Button 'export'
     Select-File '导出抽卡记录' $sample
     Wait-For 'exported JSON file' { (Test-Path $sample) -and (Get-Item $sample).Length -gt 0 } | Out-Null
     Close-App
     node "$PSScriptRoot/verify-desktop-uigf.mjs" $inputFile $sample
     if ($LASTEXITCODE -ne 0) { throw 'Desktop export validation failed' }
+} catch {
+    if ($app) { Write-Host "Application window: $($app.MainWindowTitle)" }
+    Get-ChildItem $data -Name | Write-Host
+    throw
 } finally {
     if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
 }
