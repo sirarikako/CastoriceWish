@@ -18,13 +18,13 @@ export function selectReleaseVersion(current,previousVersions,forcedVersion) {
 }
 
 /** Only a dispatch that actually entered the Windows packaging stage consumes a version. */
-export function collectAllocatedReleaseVersions(runs, currentRunNumber, readJobs) {
-  if (!Array.isArray(runs) || !Number.isSafeInteger(currentRunNumber)) throw new Error('发行运行历史无效');
+export function collectAllocatedReleaseVersions(runs, currentRunId, readJobs) {
+  if (!Array.isArray(runs) || !Number.isSafeInteger(currentRunId)) throw new Error('发行运行历史无效');
   const versions = [];
   for (const run of runs) {
     if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main') continue;
-    if (!Number.isSafeInteger(run.run_number) || !Number.isSafeInteger(run.id)) throw new Error('发行运行身份无效');
-    if (run.run_number >= currentRunNumber) continue;
+    if (!Number.isSafeInteger(run.id)) throw new Error('发行运行身份无效');
+    if (run.id === currentRunId) continue;
     const match = /^Release v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$/.exec(run.display_title);
     if (!match) continue;
     const jobs = readJobs(run.id);
