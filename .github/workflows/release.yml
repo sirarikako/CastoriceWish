@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       publish:
-        description: 'Publish verified assets to GitHub Releases and sync Pages'
+        description: 'Publish Release and sync Pages; false still uploads downloadable Actions artifacts'
         required: true
         type: boolean
         default: false
@@ -52,6 +52,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
       - name: Check source, CI and unused version before packaging
         shell: bash
         run: |
@@ -65,10 +69,18 @@ jobs:
           { printf 'v%s\n' "$floor"; gh api "repos/$GH_REPO/tags?per_page=100" --paginate --jq '.[].name'; gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name'; } > previous-tags
           highest="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' previous-tags | sort -V | tail -1)"
           [[ "$highest" != "$RELEASE_TAG" && "$(printf '%s\n' "$highest" "$RELEASE_TAG" | sort -V | tail -1)" == "$RELEASE_TAG" ]]
-          gh api "repos/$GH_REPO/actions/workflows/release.yml/runs?per_page=100" --paginate --jq '.workflow_runs[] | [.id, .display_title] | @tsv' > prior-runs
-          awk -F '\t' -v id="$GITHUB_RUN_ID" '$1 < id && $2 ~ /^Release v[0-9]+\.[0-9]+\.[0-9]+$/ { sub(/^Release /,"",$2); print $2 }' prior-runs >> previous-tags
+          node --input-type=module - >> previous-tags <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { collectAllocatedReleaseVersions } from './scripts/release-version.mjs';
+          const repo = process.env.GH_REPO;
+          const pages = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint, '--paginate', '--slurp'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+          const runs = pages(`repos/${repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=main&per_page=100`).flatMap(page => page.workflow_runs);
+          const versions = collectAllocatedReleaseVersions(runs, Number(process.env.GITHUB_RUN_NUMBER), id =>
+            pages(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`).flatMap(page => page.jobs));
+          for (const version of versions) console.log('v'+version);
+          JS
           highest="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' previous-tags | sort -V | tail -1)"
-          [[ "$highest" != "$RELEASE_TAG" && "$(printf '%s\n' "$highest" "$RELEASE_TAG" | sort -V | tail -1)" == "$RELEASE_TAG" ]] || { echo 'Allocate a version newer than all previous release runs.'; exit 1; }
+          [[ "$highest" != "$RELEASE_TAG" && "$(printf '%s\n' "$highest" "$RELEASE_TAG" | sort -V | tail -1)" == "$RELEASE_TAG" ]] || { echo 'Allocate a version newer than all previously allocated packaging runs.'; exit 1; }
           gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SOURCE_COMMIT&branch=main&per_page=100" --jq '.workflow_runs | map(select(.event == "push" or .event == "workflow_dispatch")) | first | .conclusion' | grep -qx success
 
   package:
@@ -80,6 +92,11 @@ jobs:
     outputs:
       exe_sha: ${{ steps.assets.outputs.exe_sha }}
     steps:
+      - name: Allocate version for packaging
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_RUN_ATTEMPT -ne '1') { throw 'Allocate a fresh version instead of rebuilding this run.' }
+          Write-Host "Allocated $env:RELEASE_VERSION for packaging"
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.SOURCE_COMMIT }}
@@ -168,6 +185,7 @@ jobs:
             '-NoProfile', '-NonInteractive', '-Command', command
           ], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRIDGE_PROBE_PID: String(child.pid) }, timeout: 10000 }).trim();
           async function verifyLaunch() {
+            const previousEventCount = (await checkDiagnostics()).length;
             const child = spawn(exe, [], { cwd: scratch, stdio: 'ignore', windowsHide: true });
             const exited = once(child, 'exit');
             try {
@@ -179,12 +197,14 @@ jobs:
                 await delay(400);
               }
               assert.ok(visible, 'Production window did not load the synthetic title');
-              const events = await checkDiagnostics();
-              assert.ok(events.some(entry => entry.event === 'native.start' && entry.metrics.version === version));
+              const events = (await checkDiagnostics()).slice(previousEventCount);
+              const startup = events.find(entry => entry.event === 'native.start');
+              assert.equal(startup?.metrics?.version, version);
               assert.ok(events.some(entry => entry.event === 'frontend.ready'));
               assert.match(inspect(child, '(Get-Process -Id $env:BRIDGE_PROBE_PID).CloseMainWindow()'), /^true$/i);
               const [code] = await Promise.race([exited, delay(20000, null, { ref: false }).then(() => { throw new Error('Native close timed out'); })]);
               assert.equal(code, 0);
+              return startup.metrics.version;
             } catch (error) {
               console.log('Native startup events:', (await checkDiagnostics()).map(entry => entry.event).slice(0,30));
               throw error;
@@ -192,7 +212,7 @@ jobs:
               if (child.exitCode === null) child.kill();
             }
           }
-          await verifyLaunch();
+          const firstNativeVersion = await verifyLaunch();
           pass('final portable EXE starts and displays the synthetic title on the native window');
           pass('native start and frontend ready events report a successful startup');
           pass('native CloseMainWindow exits with code zero');
@@ -203,7 +223,7 @@ jobs:
           assert.deepEqual(compareRecords(saved.accounts), compareRecords(state.accounts));
           assert.equal(saved.settings.appName, state.settings.appName);
           assert.equal(await fs.readFile(sentinel, 'utf8'), 'CastoriceWish synthetic release acceptance');
-          await verifyLaunch();
+          const secondNativeVersion = await verifyLaunch();
           pass('synthetic accounts and sentinel survive close and a natural relaunch');
           assert.equal(createHash('sha256').update(await fs.readFile(exe)).digest('hex'), exeSha);
           if (acceptance) {
@@ -213,7 +233,7 @@ jobs:
             await fs.mkdir(root, { recursive: true });
             await fs.writeFile(path.join(root,'run.json'), JSON.stringify({
               version, executable: { sha256: exeSha }, archive: { sha256: manifest.archive.sha256 },
-              validation: { desktop: { passed: true, exeSha256: exeSha, uiVersion: 'v'+version, checks } }
+              validation: { nativeStartup: { passed: true, exeSha256: exeSha, peVersion: pe.ProductVersion, nativeVersions: [firstNativeVersion, secondNativeVersion], checks } }
             }, null, 2)+'\n');
           }
           console.log(JSON.stringify({ version, exeSha, checks }));
@@ -226,7 +246,7 @@ jobs:
           @'
           import assert from 'node:assert/strict';
           import { inspectRelease, makePublicAssets } from './scripts/publish-github-release.mjs';
-          const report = await inspectRelease();
+          const report = await inspectRelease({ acceptanceMode: 'native-startup' });
           assert.equal(report.sourceCommit, process.env.SOURCE_COMMIT);
           assert.equal(report.version, process.env.RELEASE_VERSION);
           const output = await makePublicAssets(report, '.qa/public-release');
