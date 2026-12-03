@@ -38,7 +38,7 @@ export function validateLoadedState(value: unknown): AppState {
     for (const record of account.records as WishRecord[]) {
       if (!record || typeof record !== 'object') throw new Error('抽卡记录损坏。');
       if (record.autoUp !== undefined) { if (record.rank !== 5) throw new Error('仅五星记录可保存自动 UP 判定。'); validateAutoUp(record.autoUp); }
-      if (!record || record.game !== account.game || record.uid !== account.uid || ![3, 4, 5].includes(record.rank) ||
+      if (!record || record.game !== account.game || record.uid !== account.uid || (record.rank !== null && ![3, 4, 5].includes(record.rank)) ||
           typeof record.id !== 'string' || !/^\d{1,19}$/.test(record.id) || !categories(account.game).some(category => category.types.includes(record.gachaType)) ||
           !['itemId', 'name', 'itemType', 'time'].every(key => typeof record[key as keyof WishRecord] === 'string') ||
           !validCalendarTime(record.time) ||

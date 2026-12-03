@@ -207,17 +207,37 @@ test('UIGF 标准导入支持数字 UID、可选物品元数据省略、多 UID 
   assert.deepEqual(mergeAccounts(imported, importRecords(JSON.stringify(document))), imported);
 });
 
-test('UIGF 未知物品且缺少可恢复星级的既有导入限制明确报错，已有档案不变', () => {
-  const state = emptyState();
-  state.accounts = [account('genshin')];
-  const before = structuredClone(state);
-  const document = exported(state.accounts);
-  document.hk4e[0].list[0].item_id = '99999999';
-  document.hk4e[0].list[0].name = '合成未知物品';
-  delete document.hk4e[0].list[0].rank_type;
-  valid(document); // This is schema-valid; the existing internal model requires a known rarity.
-  assert.throws(() => importRecords(JSON.stringify(document)), /缺少有效星级/);
-  assert.deepEqual(state, before);
+for (const [game, key] of [['genshin', 'hk4e'], ['starrail', 'hkrpg']] as const) {
+  test(`UIGF ${game} 仅必填未知物品可保存、重读、去重和导出`, () => {
+    const document = exported([account(game)]);
+    const data = document[key][0];
+    delete data.lang;
+    const row = data.list[0];
+    row.item_id = '99999999';
+    for (const field of ['name', 'item_type', 'rank_type', 'count']) delete row[field];
+    valid(document);
+    const imported = importRecords(JSON.stringify(document));
+    const restored = validateLoadedState(JSON.parse(JSON.stringify({ ...emptyState(), accounts: imported })));
+    assert.equal(restored.accounts[0].records[0].rank, null);
+    const output = exported(mergeAccounts(restored.accounts, imported))[key][0].list;
+    assert.deepEqual(output, [{ ...row, count: '1' }]);
+    // A translated or coincidentally identical name cannot identify a different item ID.
+    row.name = record(game).name;
+    assert.equal(importRecords(JSON.stringify(document))[0].records[0].rank, null);
+    row.rank_type = '4';
+    const richer = importRecords(JSON.stringify(document));
+    assert.equal(mergeAccounts(richer, imported)[0].records[0].rank, 4);
+  });
+}
+
+test('同一账号在不同时区的文件合并保留同一时刻和跨年记录', () => {
+  const a = account('genshin', [record('genshin')], { timezone: -5 });
+  const b = account('genshin', [record('genshin', { id: '9999999999999999999', time: '2025-01-01 00:30:00' })]);
+  const merged = mergeAccounts([a], [b]);
+  const data = exported(merged).hk4e[0];
+  assert.equal(data.timezone, -5);
+  assert.deepEqual(data.list.map((r: { time: string }) => r.time), [a.records[0].time, '2024-12-31 11:30:00']);
+  assert.deepEqual(mergeAccounts(merged, [b]), merged);
 });
 
 test('UIGF 未知扩展不映射业务字段，畸形可选扩展不阻断标准记录', () => {
@@ -340,4 +360,9 @@ test('现有 UIGF 比对脚本仅比较标准字段，使用隔离合成档案�
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('超过 JS 安全整数的数字 UID 保留原始十进制数字', () => {
+  const text = JSON.stringify(exported([account('genshin')])).replace('"uid":"100000001"', '"uid":9999999999999999999');
+  assert.equal(exported(importRecords(text)).hk4e[0].uid, '9999999999999999999');
 });

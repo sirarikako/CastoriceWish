@@ -114,7 +114,7 @@ test('invalid archives fail atomically and never silently invent rarity or accep
   assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, gacha_type: '999' }])), /不支持的卡池/);
   assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, uigf_gacha_type: '200' }])), /不一致/);
   assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, time: '2024-02-30 00:00:00' }])), /无效日期/);
-  assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, rank_type: undefined, item_id: '99999999', name: '未知新物品' }])), /星级/);
+  assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, rank_type: 'invalid', item_id: '99999999', name: '未知新物品' }])), /星级/);
   assert.throws(() => importRecords(archive('genshin', [{ ...giRaw, uid: '200000001' }])), /UID 与/);
   assert.throws(() => importRecords(archive('starrail', [{ ...srRaw, gacha_id: undefined }])), /gacha_id/);
   assert.throws(() => importRecords(archive('genshin', [giRaw], 'v5.0')), /尚不支持/);

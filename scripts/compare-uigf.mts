@@ -22,7 +22,10 @@ for (const name of (await readdir(directory)).filter(name => /^UIGF.*\.json$/i.t
   const accounts = importRecords(bytes.toString('utf8'));
   const text = exportRecords(accounts, 'CastoriceWish');
   const exported = JSON.parse(text);
-  assert.deepEqual(mergeAccounts(accounts, importRecords(text)), accounts, '标准记录回导合并不能更改已有抽卡数据或内部证据。');
+  const normalized = accounts.map(account => ({
+    ...account, records: account.records.map(record => ({ ...record, count: record.count ?? '1' })),
+  }));
+  assert.deepEqual(mergeAccounts(accounts, importRecords(text)), normalized, '标准记录回导合并不能更改已有抽卡数据或内部证据。');
   for (const account of accounts) {
     const gameKey = account.game === 'genshin' ? 'hk4e' : 'hkrpg';
     const source = raw[gameKey].find((value: { uid: string }) => String(value.uid) === account.uid);
@@ -57,12 +60,12 @@ for (const name of (await readdir(directory)).filter(name => /^UIGF.*\.json$/i.t
     const incomingIds = new Set(account.records.map(record => record.id));
     const merged = mergeAccounts(state.accounts, accounts).find(value => value.game === account.game && value.uid === account.uid)!;
     const stats = categories(account.game).map(category => {
-      const ordered = [...source.list].filter(row => category.types.includes(row.gacha_type)).sort((a, b) => a.time.localeCompare(b.time) || (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0));
+      const ordered = [...destination.list].filter(row => category.types.includes(row.gacha_type)).sort((a, b) => a.time.localeCompare(b.time) || (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0));
       const actual = calculateStats(account.records, category, account.timezone);
       const five = ordered.filter(row => row.rank_type === '5').length;
       const four = ordered.filter(row => row.rank_type === '4').length;
-      const lastFive = ordered.findLastIndex(row => row.rank_type === '5');
-      const currentPity = ordered.length - lastFive - 1;
+      const lastReset = ordered.findLastIndex(row => row.rank_type === '5' || row.rank_type === undefined);
+      const currentPity = ordered.length - lastReset - 1;
       assert.deepEqual([actual.total, actual.fiveCount, actual.fourCount, actual.currentPity], [ordered.length, five, four, currentPity]);
       return { category: category.id, count: actual.total, five, four, three: actual.threeCount, currentPity };
     });

@@ -144,10 +144,10 @@ function readRecord(game: GameId, accountUid: string, value: unknown, index: num
   if (!itemId) itemId = catalog && 'id' in catalog ? String(catalog.id) : '';
   if (!itemId && strict) throw new Error(`${label} 缺少 item_id。`);
   const rankValue = row.rank_type ?? catalog?.rank;
-  const rank = Number(rankValue);
-  if (rankValue === undefined || ![3, 4, 5].includes(rank)) throw new Error(`${label}（物品 ${itemId || suppliedName}）缺少有效星级，且本地物品库无法识别。请从原工具导出完整 rank_type 后重试。`);
-  const count = row.count === undefined ? '1' : string(row.count, `${label} count`);
-  if (!/^[1-9]\d*$/.test(count)) throw new Error(`${label} count 必须是正整数字符串。`);
+  const rank = rankValue === undefined ? null : Number(rankValue);
+  if (rank !== null && rank !== 3 && rank !== 4 && rank !== 5) throw new Error(`${label} 星级无效。`);
+  const count = row.count === undefined ? undefined : string(row.count, `${label} count`);
+  if (count !== undefined && !/^[1-9]\d*$/.test(count)) throw new Error(`${label} count 必须是正整数字符串。`);
   if (game === 'starrail' && strict && row.gacha_id === undefined) throw new Error(`${label} 缺少 gacha_id。`);
   // Genshin gacha_id and UP evidence are optional legacy extensions, not UIGF fields.
   const gachaId = game === 'starrail' ? string(row.gacha_id, `${label} gacha_id`, false)
@@ -162,7 +162,7 @@ function readRecord(game: GameId, accountUid: string, value: unknown, index: num
     id, game, uid: accountUid, gachaType, itemId,
     name: suppliedName || catalog?.name || `未知物品 #${itemId}`,
     itemType: string(row.item_type, `${label} 物品类型`, false) || catalog?.itemType || '未知',
-    rank: rank as 3 | 4 | 5, time: validTime(row.time, `${label} 时间`), count,
+    rank, time: validTime(row.time, `${label} 时间`), ...(count === undefined ? {} : { count }),
     ...(gachaId === undefined ? {} : { gachaId }),
     ...(isUp === undefined ? {} : { isUp }),
     ...(autoUp === undefined ? {} : { autoUp }),
@@ -183,7 +183,13 @@ function parseAccount(game: GameId, value: unknown, strict: boolean): Account {
 /** Parses every supported record, or rejects the entire file with a useful error. */
 export function importRecords(text: string): Account[] {
   let parsed: unknown;
-  try { parsed = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('文件不是有效的 JSON。请选择 UIGF / SRGF 抽卡记录文件。'); }
+  try {
+    parsed = JSON.parse(text.replace(/^\uFEFF/, ''), (key, value, context?: { source?: string }) => {
+      // Modern WebView2 exposes the original number token before IEEE-754 rounding.
+      if (key === 'uid' && typeof value === 'number' && !Number.isSafeInteger(value) && context?.source && /^\d+$/.test(context.source)) return context.source;
+      return value;
+    });
+  } catch { throw new Error('文件不是有效的 JSON。请选择 UIGF / SRGF 抽卡记录文件。'); }
   const root = object(parsed, '文件根节点');
   const info = object(root.info, 'info');
   if (typeof info.version === 'string') {
@@ -223,11 +229,19 @@ export function mergeAccounts(existing: Account[], incoming: Account[]): Account
     const key = `${account.game}:${account.uid}`;
     const previous = accounts.get(key);
     const records = new Map<string, WishRecord>((previous?.records || []).map(record => [record.id, { ...record }]));
-    for (const record of account.records) {
+    const offset = previous?.timezone ?? account.timezone;
+    for (const input of account.records) {
+      let record = input;
+      if (offset !== account.timezone) {
+        // Convert only when combining two representations of the same account.
+        const instant = Date.parse(input.time.replace(' ', 'T') + 'Z');
+        const time = new Date(instant + (offset - account.timezone) * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+        record = { ...input, time: validTime(time, '合并后的抽取时间') };
+      }
       if (record.game !== account.game || record.uid !== account.uid) throw new Error(`记录 ${record.id} 与所属账号不一致。`);
       const old = records.get(record.id);
       records.set(record.id, {
-        ...old, ...record,
+        ...old, ...record, rank: record.rank ?? old?.rank ?? null,
         ...(old?.gachaId && !record.gachaId ? { gachaId: old.gachaId } : {}),
         ...(old?.itemId && !record.itemId ? { itemId: old.itemId } : {}),
         ...(old?.name && record.name.startsWith('未知物品 #') ? { name: old.name } : {}),
@@ -236,7 +250,7 @@ export function mergeAccounts(existing: Account[], incoming: Account[]): Account
         ...(record.autoUp === undefined && old?.autoUp ? { autoUp: old.autoUp } : {}),
       });
     }
-    accounts.set(key, { ...previous, ...account, records: [...records.values()].sort(compareRecords) });
+    accounts.set(key, { ...previous, ...account, timezone: offset, records: [...records.values()].sort(compareRecords) });
   }
   return [...accounts.values()];
 }
@@ -267,8 +281,11 @@ export function exportRecords(accounts: Account[], appName: string): string {
       if (!record.itemId) throw new Error(`UID ${account.uid} 的“${record.name || '未知物品'}”缺少 item_id，无法导出为 UIGF 4.2。记录仍保留在本地；请从原工具导出包含完整 item_id 的文件后重新导入。`);
       // Explicit standard-field whitelist. Never serialize internal records or UP evidence.
       const common = {
-        gacha_type: record.gachaType, item_id: record.itemId, count: record.count || '1',
-        time: record.time, name: record.name, item_type: record.itemType, rank_type: String(record.rank), id: record.id,
+        gacha_type: record.gachaType, item_id: record.itemId, count: record.count ?? '1',
+        time: record.time, id: record.id,
+        ...(record.name && record.name !== `未知物品 #${record.itemId}` ? { name: record.name } : {}),
+        ...(record.itemType && record.itemType !== '未知' ? { item_type: record.itemType } : {}),
+        ...(record.rank === null ? {} : { rank_type: String(record.rank) }),
       };
       const item: JsonObject = account.game === 'genshin'
         ? { ...common, uigf_gacha_type: record.gachaType === '400' ? '301' : record.gachaType }
@@ -302,25 +319,33 @@ export function calculateStats(records: WishRecord[], category: BannerCategory, 
 /** Same calculation, for an already filtered, chronologically ordered category. */
 export function calculateOrderedStats(ordered: readonly WishRecord[], category: BannerCategory, timezone?: number): BannerStats {
   const stats: BannerStats = { total: ordered.length, fiveCount: 0, fourCount: 0, threeCount: 0, currentPity: 0, fiveStars: [], averagePity: null, upCount: 0, lostCount: 0, unknownCount: 0, nextGuarantee: null };
+  let partial = false;
   for (const record of ordered) {
+    if (record.rank === null) {
+      partial = true;
+      stats.currentPity = 0;
+      continue;
+    }
     stats.currentPity++;
     if (record.rank === 3) stats.threeCount++;
     else if (record.rank === 4) stats.fourCount++;
     else if (record.rank === 5) {
       stats.fiveCount++;
       const status = classifyFiveStar(record, category, timezone);
-      stats.fiveStars.push({ record, pity: stats.currentPity, partial: false, status });
+      stats.fiveStars.push({ record, pity: stats.currentPity, partial, status });
       if (status === 'up') stats.upCount++;
       else if (status === 'lost') stats.lostCount++;
       else if (status === 'unknown') stats.unknownCount++;
       stats.currentPity = 0;
+      partial = false;
     }
   }
-  const completeIntervals = stats.fiveStars;
+  if (partial) stats.currentPityPartial = true;
+  const completeIntervals = stats.fiveStars.filter(pull => !pull.partial);
   stats.averagePity = completeIntervals.length ? completeIntervals.reduce((sum, pull) => sum + pull.pity, 0) / completeIntervals.length : null;
   stats.fiveStars.reverse();
   if (category.kind === 'character' || category.kind === 'weapon') {
-    const latest = stats.fiveStars[0]?.status;
+    const latest = partial ? undefined : stats.fiveStars[0]?.status;
     stats.nextGuarantee = latest === 'lost' ? 'large' : latest === 'up' ? 'small' : 'unknown';
   } else if (category.kind === 'chronicled') {
     // The archive has no selected path or fate points, which reset between banners.

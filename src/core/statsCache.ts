@@ -34,7 +34,9 @@ export class StatsCache {
       const bucket = buckets.get(category.id)!;
       const newestRecords = [...bucket].reverse();
       const byRank: CategoryView['byRank'] = { all: newestRecords, '3': [], '4': [], '5': [] };
-      for (const record of newestRecords) byRank[record.rank].push(record);
+      for (const record of newestRecords) {
+        if (record.rank !== null) byRank[record.rank].push(record);
+      }
       const stats = calculateOrderedStats(bucket.sort(compareRecords), category, timezone);
       const occurrences = new Map<string, number>();
       for (const pull of stats.fiveStars) {

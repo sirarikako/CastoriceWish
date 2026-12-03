@@ -2,7 +2,7 @@ export type GameId = 'genshin' | 'starrail';
 export type UpStatus = 'up' | 'lost' | 'unknown' | 'standard';
 export interface WishRecord {
   id: string; game: GameId; uid: string; gachaType: string; itemId: string;
-  name: string; itemType: string; rank: 3 | 4 | 5; time: string;
+  name: string; itemType: string; rank: 3 | 4 | 5 | null; time: string;
   gachaId?: string; count?: string;
   isUp?: boolean; // Explicit evidence only. Never infer that every non-standard item was UP.
   autoUp?: AutoUp;
@@ -71,7 +71,7 @@ export interface BannerCategory {
 export interface FiveStarPull { record: WishRecord; pity: number; partial: boolean; status: UpStatus; }
 export interface BannerStats {
   total: number; fiveCount: number; fourCount: number; threeCount: number;
-  currentPity: number; fiveStars: FiveStarPull[]; averagePity: number | null;
+  currentPity: number; currentPityPartial?: boolean; fiveStars: FiveStarPull[]; averagePity: number | null;
   upCount: number; lostCount: number; unknownCount: number;
   nextGuarantee: 'small' | 'large' | 'unknown' | null;
 }

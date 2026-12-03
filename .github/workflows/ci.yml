@@ -78,6 +78,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Verify UIGF export from the Windows application
+        shell: pwsh
+        run: ./tests/desktop-uigf.ps1 -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UIGF-v4.2-review
+          path: .qa/uigf-review/*.json
+          if-no-files-found: error
+          retention-days: 7
+
   updater:
     runs-on: windows-latest
     timeout-minutes: 25
