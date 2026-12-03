@@ -1116,6 +1116,25 @@ mod tests {
             .starts_with("state.corrupt-")));
     }
     #[tokio::test]
+    async fn restores_unknown_rank_from_a_saved_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path().into());
+        let mut state = sample();
+        state["accounts"][0]["records"][0]["rank"] = Value::Null;
+        store.save(state.clone()).await.unwrap();
+        let mut next = state;
+        next["settings"]["appName"] = json!("After backup");
+        store.save(next).await.unwrap();
+
+        fs::write(dir.path().join("state.json"), b"broken").unwrap();
+        let restarted = Store::new(dir.path().into());
+        let restored = restarted.load().await.unwrap().unwrap();
+        let row = &restored["accounts"][0]["records"][0];
+        assert_eq!(row["id"], "9223372036854775807");
+        assert_eq!(row.get("rank"), Some(&Value::Null));
+        assert_eq!(read_state(&dir.path().join("state.json")).unwrap(), restored);
+    }
+    #[tokio::test]
     async fn double_damage_blocks_overwrite_even_without_load() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("state.json"), b"broken main").unwrap();

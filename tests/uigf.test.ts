@@ -207,14 +207,21 @@ test('UIGF 标准导入支持数字 UID、可选物品元数据省略、多 UID 
   assert.deepEqual(mergeAccounts(imported, importRecords(JSON.stringify(document))), imported);
 });
 
+const minimal = JSON.parse(readFileSync(new URL('./fixtures/uigf-v4.2-minimal.json', import.meta.url), 'utf8'));
+
+test('UIGF 最小字段验收文件可完整导入并保留各游戏时区和相同 ID', () => {
+  valid(minimal);
+  const accounts = importRecords(JSON.stringify(minimal));
+  assert.deepEqual(accounts.map(({ game, uid, timezone }) => [game, uid, timezone]), [
+    ['genshin', '1', 8], ['starrail', '1', -5],
+  ]);
+  assert.deepEqual(mergeAccounts(accounts, accounts), accounts);
+});
+
 for (const [game, key] of [['genshin', 'hk4e'], ['starrail', 'hkrpg']] as const) {
   test(`UIGF ${game} 仅必填未知物品可保存、重读、去重和导出`, () => {
-    const document = exported([account(game)]);
-    const data = document[key][0];
-    delete data.lang;
-    const row = data.list[0];
-    row.item_id = '99999999';
-    for (const field of ['name', 'item_type', 'rank_type', 'count']) delete row[field];
+    const document = { info: minimal.info, [key]: structuredClone(minimal[key]) };
+    const row = document[key][0].list[0];
     valid(document);
     const imported = importRecords(JSON.stringify(document));
     const restored = validateLoadedState(JSON.parse(JSON.stringify({ ...emptyState(), accounts: imported })));

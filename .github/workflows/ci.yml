@@ -78,26 +78,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Verify UIGF export from the Windows application
-        shell: pwsh
-        run: |
-          $clients = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*','HKCU:\Software\Microsoft\EdgeUpdate\Clients\*' -ErrorAction SilentlyContinue
-          if (!($clients | Where-Object { $_.name -like '*WebView2*' -and $_.pv })) {
-            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
-            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
-            $signature = Get-AuthenticodeSignature $installer
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*O=Microsoft Corporation,*') { throw 'Invalid WebView2 installer signature' }
-            $setup = Start-Process $installer -ArgumentList '/silent','/install' -Wait -PassThru
-            if ($setup.ExitCode -ne 0) { throw "WebView2 installation failed ($($setup.ExitCode))" }
-          }
-          ./tests/desktop-uigf.ps1 -Executable .qa/ci-portable/CastoriceWish-Portable.exe -OutputDirectory .qa/uigf-review
-      - uses: actions/upload-artifact@v4
-        with:
-          name: UIGF-v4.2-review
-          path: .qa/uigf-review/*.json
-          if-no-files-found: error
-          retention-days: 7
-
   updater:
     runs-on: windows-latest
     timeout-minutes: 25

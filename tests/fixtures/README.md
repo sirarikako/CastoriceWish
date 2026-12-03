@@ -12,3 +12,5 @@
 测试复用已有 Ajv 的 draft 2020-12 实现。官方 `hk4e_ugc` 数组含对象关键字，故使用 `strict: false` 编译原文；不对官方 Schema 做本地“修正”。本程序仍只交换已支持的原神和星铁记录，没有新增其他游戏。
 
 官方 Schema 允许额外属性，因此“仅导出标准字段”由另一组递归白名单断言检查，白名单从该 Schema 的 `properties` 读取，避免将应用要求冒充官方验证规则。目录内 `.gitattributes` 固定 Schema 为 LF，保证 Windows Git 检出后仍与上游原文指纹一致。
+
+[uigf-v4.2-minimal.json](uigf-v4.2-minimal.json) 同时用于回归和 Windows 人工验收。文件只使用官方必填字段，含两个游戏、各一条未知物品记录、相同的合成 UID 和 19 位记录 ID，以及各自的时区。
