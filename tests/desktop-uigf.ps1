@@ -26,11 +26,23 @@ function Start-App {
     $start = [Diagnostics.ProcessStartInfo]::new($exe)
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $work
-    $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = "--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
+    $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = "--force-renderer-accessibility --remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
     $script:app = [Diagnostics.Process]::Start($start)
 }
 function Press-Button([string]$action) {
     Write-Host "Desktop action $action (pid $($app.Id), port $port)"
+    if ($action -eq 'settings') {
+        Start-Sleep -Seconds 8
+        $app.Refresh()
+        Write-Host "Session $($app.SessionId) interactive $([Environment]::UserInteractive) main: $($app.MainWindowHandle) $($app.MainWindowTitle)"
+        $owned = $root.FindAll($tree::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ProcessId -eq $app.Id }
+        foreach ($w in $owned) {
+            Write-Host "Window $($w.Current.ClassName) $($w.Current.Name) $($w.Current.BoundingRectangle)"
+            $w.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 100 | ForEach-Object { Write-Host "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }
+        }
+        $runtime = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$work*" -and $_.CommandLine -notlike '*--type=*' }
+        Write-Host "Browser process command: $($runtime.CommandLine)"
+    }
     node "$PSScriptRoot/helpers/uigf-button.mjs" $port $action
     if ($LASTEXITCODE -ne 0) { throw "WebView2 action failed: $action, window: $($app.MainWindowTitle)" }
 }
