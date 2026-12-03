@@ -301,3 +301,32 @@ test('CLI 错误隐藏 stderr 中的凭据，并将 host 固定到 github.com', 
   assert.throws(() => runGh(['auth', 'status'], () => { throw { code: 'ENOENT' }; }), /未找到 GitHub CLI/);
   assert.throws(() => runGh(['api', 'repos/'+REPO], () => { throw { code: 'ETIMEDOUT', stderr: 'SYNTHETIC_SECRET' }; }), /检查网络/);
 });
+
+test('CI 原生启动验收仅接受实际 PE/两次启动版本及完整检查，不冒充 UI 验收', async t => {
+  const f = await fixture(t);
+  const name = '.qa/release-acceptance/accepted.json';
+  const version = f.m.version;
+  const checks = [
+    'final portable EXE starts and displays the synthetic title on the native window',
+    'native start and frontend ready events report a successful startup',
+    'native CloseMainWindow exits with code zero',
+    'synthetic accounts and sentinel survive close and a natural relaunch'
+  ].map(name => ({ name, passed: true }));
+  const nativeStartup = { passed: true, exeSha256: f.m.executable.sha256, peVersion: version, nativeVersions: [version,version], checks };
+  const save = async (validation: any) => f.save(name, { version, executable: f.m.executable, archive: f.m.archive, validation });
+  const nativeInspect = () => inspectRelease({ ...f, acceptanceMode: 'native-startup' });
+  // A legacy UI report cannot satisfy the native probe contract.
+  await assert.rejects(nativeInspect(), /原生启动验收记录/);
+  await save({ nativeStartup });
+  await nativeInspect();
+  // A native startup report cannot satisfy the existing local desktop/UI contract.
+  await assert.rejects(inspectRelease(f), /桌面验收记录/);
+  for (const override of [
+    { peVersion: '0.2.48' }, { nativeVersions: [version,'0.2.48'] }, { nativeVersions: [version] },
+    { checks: checks.slice(1) }, { checks: checks.map((c,i) => i === 0 ? {...c,passed:false} : c) },
+    { exeSha256: '0'.repeat(64) }
+  ]) {
+    await save({ nativeStartup: { ...nativeStartup, ...override } });
+    await assert.rejects(nativeInspect(), /原生启动验收记录/);
+  }
+});
