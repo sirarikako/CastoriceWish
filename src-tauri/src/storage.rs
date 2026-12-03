@@ -1132,7 +1132,10 @@ mod tests {
         let row = &restored["accounts"][0]["records"][0];
         assert_eq!(row["id"], "9223372036854775807");
         assert_eq!(row.get("rank"), Some(&Value::Null));
-        assert_eq!(read_state(&dir.path().join("state.json")).unwrap(), restored);
+        assert_eq!(
+            read_state(&dir.path().join("state.json")).unwrap(),
+            restored
+        );
     }
     #[tokio::test]
     async fn double_damage_blocks_overwrite_even_without_load() {
