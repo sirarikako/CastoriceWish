@@ -1,13 +1,25 @@
 # Requires an interactive Windows desktop with WebView2. Only touches an isolated synthetic archive.
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
-Start-Transcript -Path .qa/uigf-desktop.log
-$node = (Get-Command node.exe).Source
-Write-Host "Node: $node" 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $tree = [System.Windows.Automation.TreeScope]
 $element = [System.Windows.Automation.AutomationElement]
 $root = $element::RootElement
+Add-Type -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+public static class WishWindow {
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, out Rectangle bounds);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Point point);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+}
+'@ -ReferencedAssemblies System.Drawing.Primitives
+[WishWindow]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
+
 function Find-Property($parent, $scope, $property, $value) {
     $condition = [System.Windows.Automation.PropertyCondition]::new($property, $value)
     $parent.FindFirst($scope, $condition)
@@ -22,57 +34,55 @@ function Wait-For($description, [scriptblock]$probe) {
     throw "Timed out waiting for $description"
 }
 function Start-App {
-    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    $probe.Start()
-    $script:port = $probe.LocalEndpoint.Port
-    $probe.Stop()
-    $start = [Diagnostics.ProcessStartInfo]::new($exe)
-    $start.UseShellExecute = $false
-    $start.WorkingDirectory = $work
-    $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = "--force-renderer-accessibility --remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
-    $script:app = [Diagnostics.Process]::Start($start)
-}
-function Press-Button([string]$action) {
-    Write-Host "Desktop action $action (pid $($app.Id), port $port)"
-    if ($action -eq 'settings') {
-        Start-Sleep -Seconds 8
+    $script:app = Start-Process $exe -WorkingDirectory $work -PassThru
+    $script:window = Wait-For 'application window' {
         $app.Refresh()
-        Write-Host "Session $($app.SessionId) interactive $([Environment]::UserInteractive) main: $($app.MainWindowHandle) $($app.MainWindowTitle)"
-        $owned = $root.FindAll($tree::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ProcessId -eq $app.Id }
-        foreach ($w in $owned) {
-            Write-Host "Window $($w.Current.ClassName) $($w.Current.Name) $($w.Current.BoundingRectangle)"
-            $w.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 100 | ForEach-Object { Write-Host "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }
-        }
-        $runtime = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$work*" -and $_.CommandLine -notlike '*--type=*' }
-        Write-Host "Browser process command: $($runtime.CommandLine)"
+        if ($app.HasExited) { throw "Application exited: $($app.ExitCode)" }
+        if ($app.MainWindowHandle -ne 0) { $element::FromHandle($app.MainWindowHandle) }
     }
-    node "$PSScriptRoot/helpers/uigf-button.mjs" $port $action
-    if ($LASTEXITCODE -ne 0) { throw "WebView2 action failed: $action, window: $($app.MainWindowTitle)" }
+
+}
+# The records page keeps the two game tabs on the left and file buttons at the
+# right edge. Check the dialog title and the exported account after each click.
+function Press-Button([string]$name) {
+    $app.Refresh()
+    $handle = $app.MainWindowHandle
+    [WishWindow]::SetForegroundWindow($handle) | Out-Null
+    $bounds = [Drawing.Rectangle]::Empty
+    if (![WishWindow]::GetClientRect($handle, [ref]$bounds)) { throw 'No application client area' }
+    $point = switch ($name) {
+        'genshin' { [Drawing.Point]::new(105, 251) }
+        'starrail' { [Drawing.Point]::new(105, 326) }
+        'import' { [Drawing.Point]::new($bounds.Width - 294, 128) }
+        'export' { [Drawing.Point]::new($bounds.Width - 217, 128) }
+    }
+    [WishWindow]::ClientToScreen($handle, [ref]$point) | Out-Null
+    Write-Host "Click $name in $bounds at $point"
+    [WishWindow]::SetCursorPos($point.X, $point.Y) | Out-Null
+    [WishWindow]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+    [WishWindow]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 }
 function Select-File([string]$title, [string]$file) {
     $dialog = Wait-For $title {
-        $app.Refresh()
         $match = Find-Property $root ($tree::Children) ($element::NameProperty) $title
         if ($match -and $match.Current.ProcessId -eq $app.Id) { return $match }
-        if ($app.MainWindowHandle -ne 0) {
-            Find-Property ($element::FromHandle($app.MainWindowHandle)) ($tree::Descendants) ($element::NameProperty) $title
-        }
+        Find-Property $window ($tree::Descendants) ($element::NameProperty) $title
     }
+    Write-Host "Found native dialog $title"
     $edit = Wait-For 'native filename edit' { Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1001' }
     $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($file)
     $confirm = Find-Property $dialog ($tree::Descendants) ($element::AutomationIdProperty) '1'
     $confirm.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Close-App {
-    Press-Button 'close'
+    if (!$app.CloseMainWindow()) { throw 'Could not request application close' }
     if (!$app.WaitForExit(30000)) { throw 'Archive did not finish closing' }
 }
-$work = (New-Item -ItemType Directory -Path (Join-Path (Split-Path (Resolve-Path $Executable)) ([guid]::NewGuid()))).FullName
+$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
 $data = New-Item -ItemType Directory -Path (Join-Path $work 'CastoriceWish_Data')
 $exe = Join-Path $work 'CastoriceWish.exe'
 Copy-Item $Executable $exe
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-$sample = Join-Path $output 'UIGF-v4.2-synthetic.json'
 $state = Get-Content "$PSScriptRoot/fixtures/storage-v1.json" -Raw | ConvertFrom-Json -AsHashtable
 $state = @{ version = 1; accounts = @(); settings = $state.settings; updatedAt = $null }
 $state.settings.appearanceIntroSeen = $true
@@ -90,25 +100,27 @@ $inputData | ConvertTo-Json -Depth 8 | Set-Content $inputFile -Encoding utf8NoBO
 
 try {
     Start-App
-    Press-Button 'settings'
+    Press-Button 'genshin'
+    Start-Sleep -Milliseconds 300
     Press-Button 'import'
     Select-File '导入 UIGF / SRGF 抽卡记录' $inputFile
     Wait-For 'two saved accounts' { (Get-Content $archive -Raw | ConvertFrom-Json).accounts.Count -eq 2 } | Out-Null
     Close-App
     Start-App
-    Press-Button 'settings'
-    Press-Button 'export'
-    Select-File '导出抽卡记录' $sample
-    Wait-For 'exported JSON file' { (Test-Path $sample) -and (Get-Item $sample).Length -gt 0 } | Out-Null
+    foreach ($game in @('genshin', 'starrail')) {
+        Press-Button $game
+        Start-Sleep -Milliseconds 300
+        Press-Button 'export'
+        $sample = Join-Path $output "UIGF-v4.2-$game-synthetic.json"
+        Select-File '导出抽卡记录' $sample
+        Wait-For 'exported JSON file' { (Test-Path $sample) -and (Get-Item $sample).Length -gt 0 } | Out-Null
+        node "$PSScriptRoot/verify-desktop-uigf.mjs" $inputFile $sample $game
+        if ($LASTEXITCODE -ne 0) { throw 'Desktop export validation failed' }
+    }
     Close-App
-    node "$PSScriptRoot/verify-desktop-uigf.mjs" $inputFile $sample
-    if ($LASTEXITCODE -ne 0) { throw 'Desktop export validation failed' }
 } catch {
     if ($app) { Write-Host "Application window: $($app.MainWindowTitle)" }
-    Get-Content (Join-Path $data 'diagnostic.jsonl') -Tail 30 -ErrorAction SilentlyContinue
-    Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$work*" } | Select-Object ProcessId,CommandLine | Format-List
-    Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Format-Table
-    Get-ChildItem $data -Name | Write-Host
+    Get-Content (Join-Path $data 'diagnostic.jsonl') -Tail 5 -ErrorAction SilentlyContinue
     throw
 } finally {
     if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
