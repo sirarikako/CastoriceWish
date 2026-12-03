@@ -31,7 +31,9 @@ test('invalid dispatch inputs do not consume a release version; started packagin
   };
   const runs = [run(1,'0.40.1'),run(2,'0.4.1'),run(3,'0.99.0'),run(4,'0.4.2'),
     run(5,'0.100.0',{event:'pull_request'}),run(6,'0.101.0',{head_branch:'other'}),run(7,'0.102.0')];
-  assert.deepEqual(collectAllocatedReleaseVersions(runs, 2, id => jobs[id]), []);
+  assert.deepEqual(collectAllocatedReleaseVersions([runs[0], runs[1]], 2, id => jobs[id]), []);
   assert.deepEqual(collectAllocatedReleaseVersions(runs, 7, id => jobs[id]), ['0.4.1','0.4.2']);
+  // Dispatch ordering is not guaranteed: a higher run ID may already have packaged.
+  assert.deepEqual(collectAllocatedReleaseVersions([runs[1], runs[3]], 2, id => jobs[id]), ['0.4.2']);
   assert.throws(() => collectAllocatedReleaseVersions(runs, 7, () => { throw new Error('API unavailable'); }), /API unavailable/);
 });
