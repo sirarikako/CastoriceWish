@@ -38,7 +38,9 @@ function Start-App {
     $script:window = Wait-For 'application window' {
         $app.Refresh()
         if ($app.HasExited) { throw "Application exited: $($app.ExitCode)" }
-        if ($app.MainWindowHandle -ne 0) { $element::FromHandle($app.MainWindowHandle) }
+        $root.FindAll($tree::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.ProcessId -eq $app.Id -and $_.Current.ClassName -eq 'Tauri Window' -and $_.Current.BoundingRectangle.Width -ge 900 } |
+            Select-Object -First 1
     }
 
 }
@@ -46,7 +48,7 @@ function Start-App {
 # right edge. Check the dialog title and the exported account after each click.
 function Press-Button([string]$name) {
     $app.Refresh()
-    $handle = $app.MainWindowHandle
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
     [WishWindow]::SetForegroundWindow($handle) | Out-Null
     $bounds = [Drawing.Rectangle]::Empty
     if (![WishWindow]::GetClientRect($handle, [ref]$bounds)) { throw 'No application client area' }
@@ -57,7 +59,8 @@ function Press-Button([string]$name) {
         'export' { [Drawing.Point]::new($bounds.Width - 217, 128) }
     }
     [WishWindow]::ClientToScreen($handle, [ref]$point) | Out-Null
-    Write-Host "Click $name in $bounds at $point"
+    Write-Host "Click $name in $bounds at $point ($($window.Current.Name))"
+    if ($bounds.Width -lt 900) { throw 'Window client area not ready' }
     [WishWindow]::SetCursorPos($point.X, $point.Y) | Out-Null
     [WishWindow]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
     [WishWindow]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
