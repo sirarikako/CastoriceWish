@@ -75,7 +75,7 @@ jobs:
           const repo = process.env.GH_REPO;
           const pages = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint, '--paginate', '--slurp'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
           const runs = pages(`repos/${repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=main&per_page=100`).flatMap(page => page.workflow_runs);
-          const versions = collectAllocatedReleaseVersions(runs, Number(process.env.GITHUB_RUN_NUMBER), id =>
+          const versions = collectAllocatedReleaseVersions(runs, Number(process.env.GITHUB_RUN_ID), id =>
             pages(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`).flatMap(page => page.jobs));
           for (const version of versions) console.log('v'+version);
           JS
@@ -224,6 +224,10 @@ jobs:
           assert.equal(saved.settings.appName, state.settings.appName);
           assert.equal(await fs.readFile(sentinel, 'utf8'), 'CastoriceWish synthetic release acceptance');
           const secondNativeVersion = await verifyLaunch();
+          const relaunched = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+          assert.deepEqual(compareRecords(relaunched.accounts), compareRecords(state.accounts));
+          assert.equal(relaunched.settings.appName, state.settings.appName);
+          assert.equal(await fs.readFile(sentinel, 'utf8'), 'CastoriceWish synthetic release acceptance');
           pass('synthetic accounts and sentinel survive close and a natural relaunch');
           assert.equal(createHash('sha256').update(await fs.readFile(exe)).digest('hex'), exeSha);
           if (acceptance) {
