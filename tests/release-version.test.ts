@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore standalone Node release helper
-import { selectReleaseVersion } from '../scripts/release-version.mjs';
+import { selectReleaseVersion, collectAllocatedReleaseVersions } from '../scripts/release-version.mjs';
 
 test('release versions increase across retries, missing local outputs and a fresh checkout',()=>{
   assert.equal(selectReleaseVersion('0.2.0',[]),'0.2.0');
@@ -16,4 +16,22 @@ test('explicit packaging version override preserves the requested version and va
   assert.equal(selectReleaseVersion('0.3.13',['0.3.13'],'0.3.12'),'0.3.12');
   assert.equal(selectReleaseVersion('0.3.12',['0.3.13']),'0.3.14');
   for(const version of ['0.3','--update-test','invalid']) assert.throws(()=>selectReleaseVersion('0.3.13',[],version));
+});
+
+test('invalid dispatch inputs do not consume a release version; started packaging does', () => {
+  const run = (id: number, version: string, extras = {}) => ({
+    id, run_number: id, display_title: 'Release v'+version, event: 'workflow_dispatch', head_branch: 'main', ...extras
+  });
+  const step = (conclusion: string, started_at: string | null) => ({ name: 'Allocate version for packaging', conclusion, started_at });
+  const jobs: Record<number, any[]> = {
+    1: [{ name: 'preflight', conclusion: 'failure' }, { name: 'package', conclusion: 'skipped', steps: [] }],
+    2: [{ name: 'package', conclusion: 'failure', steps: [step('success', '2026-12-03T00:00:00Z')] }],
+    3: [{ name: 'package', conclusion: 'cancelled', steps: [step('skipped', '2026-12-03T00:00:00Z')] }],
+    4: [{ name: 'package', conclusion: 'success', steps: [step('success', '2026-12-03T00:00:00Z')] }]
+  };
+  const runs = [run(1,'0.40.1'),run(2,'0.4.1'),run(3,'0.99.0'),run(4,'0.4.2'),
+    run(5,'0.100.0',{event:'pull_request'}),run(6,'0.101.0',{head_branch:'other'}),run(7,'0.102.0')];
+  assert.deepEqual(collectAllocatedReleaseVersions(runs, 2, id => jobs[id]), []);
+  assert.deepEqual(collectAllocatedReleaseVersions(runs, 7, id => jobs[id]), ['0.4.1','0.4.2']);
+  assert.throws(() => collectAllocatedReleaseVersions(runs, 7, () => { throw new Error('API unavailable'); }), /API unavailable/);
 });
