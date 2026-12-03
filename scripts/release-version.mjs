@@ -16,3 +16,24 @@ export function selectReleaseVersion(current,previousVersions,forcedVersion) {
   }
   return version;
 }
+
+/** Only a dispatch that actually entered the Windows packaging stage consumes a version. */
+export function collectAllocatedReleaseVersions(runs, currentRunNumber, readJobs) {
+  if (!Array.isArray(runs) || !Number.isSafeInteger(currentRunNumber)) throw new Error('发行运行历史无效');
+  const versions = [];
+  for (const run of runs) {
+    if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main') continue;
+    if (!Number.isSafeInteger(run.run_number) || !Number.isSafeInteger(run.id)) throw new Error('发行运行身份无效');
+    if (run.run_number >= currentRunNumber) continue;
+    const match = /^Release v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$/.exec(run.display_title);
+    if (!match) continue;
+    const jobs = readJobs(run.id);
+    if (!Array.isArray(jobs)) throw new Error('发行作业历史无效');
+    if (jobs.some(job => job.name === 'package' && job.steps?.some(step =>
+      step.name === 'Allocate version for packaging' && step.started_at && step.conclusion !== 'skipped'))) {
+      parts(match[1]);
+      versions.push(match[1]);
+    }
+  }
+  return versions;
+}
