@@ -1,6 +1,7 @@
 //! 官方记录同步。授权只驻留内存，错误与进度不包含链接或服务器正文。
 use regex::Regex;
 use reqwest::{Client, StatusCode};
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -691,15 +692,23 @@ fn banner_name(banner: &str) -> &str {
     }
 }
 
+type Checkpoints = HashMap<String, HashMap<String, String>>;
+
+#[derive(Default)]
+struct FetchOptions {
+    checkpoints: Checkpoints,
+    page_delay: Duration,
+    retry_delay: Duration,
+}
+
 async fn fetch_records(
     game: &str,
     auth: Authorization,
     client: &Client,
     cancel: &CancellationToken,
     progress: &Progress,
-    page_delay: Duration,
-    retry_delay: Duration,
-) -> Result<Vec<Value>, String> {
+    options: FetchOptions,
+) -> Result<(Vec<Value>, Option<String>), String> {
     let banners = if game == "genshin" {
         &GENSHIN_BANNERS
     } else {
@@ -708,17 +717,17 @@ async fn fetch_records(
     let mut records = vec![];
     let mut ids: HashMap<String, usize> = HashMap::new();
     let mut account_uid: Option<String> = None;
-    for banner in banners {
+    for &banner in banners {
         let mut end_id = "0".to_string();
         let mut cursors = HashSet::new();
         for page in 1..=10000 {
-            pause(page_delay, cancel).await?;
+            pause(options.page_delay, cancel).await?;
             progress(format!(
                 "{} · 正在读取第 {page} 页（已读取 {} 抽）",
                 banner_name(banner),
                 records.len()
             ));
-            let method = if game == "starrail" && matches!(*banner, "21" | "22") {
+            let method = if game == "starrail" && matches!(banner, "21" | "22") {
                 "getLdGachaLog"
             } else {
                 "getGachaLog"
@@ -728,18 +737,19 @@ async fn fetch_records(
             url.query_pairs_mut()
                 .extend_pairs(&auth.params)
                 .extend_pairs([
-                    ("gacha_type", *banner),
+                    ("gacha_type", banner),
                     ("page", &page.to_string()),
                     ("size", "20"),
                     ("end_id", &end_id),
                 ]);
-            let data = request_page(client, url, cancel, retry_delay).await?;
+            let data = request_page(client, url, cancel, options.retry_delay).await?;
             let list = data["list"]
                 .as_array()
                 .ok_or_else(|| "官方接口缺少抽卡列表。".to_string())?;
             if list.is_empty() {
                 break;
             }
+            let mut reached_checkpoint = false;
             for row in list {
                 check_cancel(cancel)?;
                 let (id, uid, record) = normalize_row(row, banner, &auth, &data)?;
@@ -747,6 +757,14 @@ async fn fetch_records(
                     return Err("官方接口账号不一致，已停止同步。".into());
                 }
                 account_uid = Some(uid.clone());
+                reached_checkpoint |= options
+                    .checkpoints
+                    .get(&uid)
+                    .and_then(|pools| pools.get(banner))
+                    == Some(&id);
+                if reached_checkpoint {
+                    continue;
+                }
                 let key = format!("{uid}:{id}");
                 if let Some(index) = ids.get(&key) {
                     // 共享池重复记录沿用旧 Map.set 语义，保留最后一次官方字段。
@@ -755,6 +773,9 @@ async fn fetch_records(
                     ids.insert(key, records.len());
                     records.push(record);
                 }
+            }
+            if reached_checkpoint {
+                break;
             }
             let cursor = list
                 .last()
@@ -775,7 +796,7 @@ async fn fetch_records(
         "同步完成 · 读取 {} 抽，包含全部星级。",
         records.len()
     ));
-    Ok(records)
+    Ok((records, account_uid))
 }
 
 async fn sync_game_work(
@@ -802,6 +823,19 @@ async fn sync_game_work(
             }
         }
     }
+    let mode = options
+        .get("mode")
+        .map(|value| value.as_str().unwrap_or(""));
+    let checkpoints = match mode {
+        Some("full") => Checkpoints::new(),
+        None | Some("incremental") => options
+            .get("checkpoints")
+            .map(Checkpoints::deserialize)
+            .transpose()
+            .map_err(|_| "同步参数不正确。".to_string())?
+            .unwrap_or_default(),
+        _ => return Err("同步参数不正确。".into()),
+    };
     let (raw, source) = if let Some(raw) = options
         .get("url")
         .and_then(Value::as_str)
@@ -820,18 +854,25 @@ async fn sync_game_work(
         .timeout(Duration::from_secs(12))
         .build()
         .map_err(|_| "无法初始化网络服务。".to_string())?;
-    let records = fetch_records(
+    let (records, uid) = fetch_records(
         game,
         auth,
         &client,
         &cancel,
         &progress,
-        Duration::from_millis(350),
-        Duration::from_millis(1200),
+        FetchOptions {
+            checkpoints,
+            page_delay: Duration::from_millis(350),
+            retry_delay: Duration::from_millis(1200),
+        },
     )
     .await?;
     check_cancel(&cancel)?;
-    Ok(json!({ "game": game, "records": records, "source": source }))
+    let mut result = json!({ "game": game, "records": records, "source": source });
+    if let Some(uid) = uid {
+        result["uid"] = uid.into();
+    }
+    Ok(result)
 }
 
 pub async fn sync_game(
@@ -1019,17 +1060,17 @@ mod tests {
         })).await;
         let mut auth = auth_url(GI, "genshin").unwrap();
         auth.endpoint = endpoint;
-        let rows = fetch_records(
+        let (rows, uid) = fetch_records(
             "starrail",
             auth,
             &Client::new(),
             &CancellationToken::new(),
             &progress(),
-            Duration::ZERO,
-            Duration::ZERO,
+            FetchOptions::default(),
         )
         .await
         .unwrap();
+        assert_eq!(uid.as_deref(), Some("100000001"));
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0]["time"], "2025-01-01 10:00:00");
         assert_eq!(rows[0]["id"], "9007199254740993123");
@@ -1052,6 +1093,72 @@ mod tests {
         assert!(requests
             .iter()
             .all(|u| u.query_pairs().any(|(k, v)| k == "lang" && v == "zh-cn")));
+    }
+    #[tokio::test]
+    async fn incremental_stops_at_the_exact_account_and_pool_checkpoint() {
+        let endpoint = server(Arc::new(|url| {
+            let query: BTreeMap<_, _> = url.query_pairs().into_owned().collect();
+            let ids: &[&str] = match (query["gacha_type"].as_str(), query["end_id"].as_str()) {
+                ("301", "0") => &["9007199254740993125"],
+                ("301", "9007199254740993125") => &["9007199254740993124", "9007199254740993123"],
+                ("301", "9007199254740993123") => &["9007199254740993122"],
+                ("400", "0") => &["30"],
+                ("302", "0") => &["20"],
+                ("302", "20") => &["19"],
+                _ => &[],
+            };
+            let list: Vec<_> = ids
+                .iter()
+                .map(|id| json!({"id":id,"uid":"100000001","rank_type":"3"}))
+                .collect();
+            (200, json!({"retcode":0,"data":{"list":list}}).to_string())
+        }))
+        .await;
+        for (checkpoints, expected) in [
+            (
+                json!({"100000001":{"301":"9007199254740993124", "400":"30", "302":"99"}}),
+                vec!["9007199254740993125", "20", "19"],
+            ),
+            (
+                json!({"100000002":{"301":"9007199254740993125", "400":"30", "302":"20"}}),
+                vec![
+                    "9007199254740993125",
+                    "9007199254740993124",
+                    "9007199254740993123",
+                    "9007199254740993122",
+                    "30",
+                    "20",
+                    "19",
+                ],
+            ),
+            (
+                json!({"100000001":{"301":"9007199254740993125", "400":"30", "302":"20"}}),
+                vec![],
+            ),
+        ] {
+            let mut auth = auth_url(GI, "genshin").unwrap();
+            auth.endpoint = endpoint.clone();
+            let (rows, uid) = fetch_records(
+                "genshin",
+                auth,
+                &Client::new(),
+                &CancellationToken::new(),
+                &progress(),
+                FetchOptions {
+                    checkpoints: serde_json::from_value(checkpoints).unwrap(),
+                    ..FetchOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+            assert_eq!(uid.as_deref(), Some("100000001"));
+            assert_eq!(
+                rows.iter()
+                    .map(|row| row["id"].as_str().unwrap())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
     }
     #[tokio::test]
     async fn mixed_uid_stalled_pages_and_expired_errors_fail_without_partial_rows() {
@@ -1077,8 +1184,7 @@ mod tests {
                 &Client::new(),
                 &CancellationToken::new(),
                 &progress(),
-                Duration::ZERO,
-                Duration::ZERO,
+                FetchOptions::default(),
             )
             .await
             .unwrap_err();

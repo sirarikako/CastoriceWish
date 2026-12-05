@@ -42,6 +42,9 @@
 .themed .popover>button:enabled:hover{background:rgb(var(--line)/.15)}
 .themed .modal{background:rgb(var(--surface));color:var(--ink)}
 .themed .modal>p,.themed .url-label{color:var(--secondary)}
+.sync-mode{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sync-mode select{padding:7px 12px;font-size:11px}
+.modal>.sync-mode-hint{margin:6px 0 16px}
 .palette-rose .status-tag.up{color:#326c59;background:#deeee6c9;border-color:#8ebaa7}
 .palette-rose .status-tag.lost{color:#9c4d64;background:#fae4e9c9;border-color:#d8a7b5}
 .palette-rose .status-tag.unknown,.palette-rose .status-tag.standard{color:#69527a;background:#ede3f3ce;border-color:#c2aecf}
