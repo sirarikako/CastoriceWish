@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calculateStats, categories, classifyFiveStar, compareRecords, emptyState, exportRecords, fromApiRecords, getAvatarUrl, importRecords, mergeAccounts } from '../src/core/index';
 import type { Account, GameId, WishRecord } from '../src/core/types';
+import { syncCheckpoints } from '../src/core/syncCheckpoints';
 
 function record(overrides: Partial<WishRecord> = {}): WishRecord {
   return { id: '1700000000000000001', game: 'genshin', uid: '100000001', gachaType: '301', itemId: '10000073', name: '纳西妲', itemType: '角色', rank: 5, time: '2024-01-01 12:00:00', count: '1', ...overrides };
@@ -14,6 +15,23 @@ function archive(game: GameId = 'genshin', rows: Record<string, unknown>[] = [],
 }
 const giRaw = { id: '1700000000000000001', gacha_type: '400', uigf_gacha_type: '301', item_id: '10000073', name: '纳西妲', item_type: '角色', rank_type: '5', time: '2024-01-01 12:00:00', count: '1' };
 const srRaw = { id: '1700000000000000002', gacha_type: '11', gacha_id: '3017', item_id: '1308', name: '黄泉', item_type: '角色', rank_type: '5', time: '2024-05-01 12:00:00', count: '1' };
+
+test('同步按游戏、UID 和原始卡池保留最大精确 ID，未知星级仍可读取', () => {
+  const checkpoints = syncCheckpoints([
+    account([
+      record({ id: '9007199254740993124', rank: 3 }),
+      record({ id: '9007199254740993123' }),
+      record({ id: '9007199254740993125', rank: null }),
+      record({ id: '2', gachaType: '400' }),
+    ]),
+    account([record({ id: '3', uid: '100000002' })], { uid: '100000002' }),
+    account([record({ id: '5', game: 'starrail', gachaType: '11' })], { game: 'starrail' }),
+  ], 'genshin');
+  assert.deepEqual(checkpoints, {
+    '100000001': { '301': '9007199254740993124', '400': '2' },
+    '100000002': { '301': '3' },
+  });
+});
 
 test('NekoGame v4.0 Genshin gacha_id stays internal and cannot erase a known pool ID', () => {
   const imported = importRecords(archive('genshin', [{ ...giRaw, gacha_id: '' }], 'v4.0'));

@@ -75,7 +75,9 @@ export interface BannerStats {
   upCount: number; lostCount: number; unknownCount: number;
   nextGuarantee: 'small' | 'large' | 'unknown' | null;
 }
-export interface SyncResult { game: GameId; records: Record<string, unknown>[]; source: string; }
+export type SyncMode = 'incremental' | 'full';
+export type SyncCheckpoints = Record<string, Record<string, string>>;
+export interface SyncResult { game: GameId; uid?: string; records: Record<string, unknown>[]; source: string; }
 export interface FpsStatus { available: boolean; fps?: number; key?: string; backupAvailable?: boolean; message: string; }
 export interface GithubSyncTarget { repository: string; branch: string; path: string; }
 export interface GithubSyncStatus { target: GithubSyncTarget; tokenConfigured: boolean; autoPath?: string; warning?: string; }
@@ -111,7 +113,7 @@ export interface DesktopApi {
   chooseImage(): Promise<string | null>;
   cachedImage(source: string, repair?: boolean): Promise<string>;
   fetchAccountName(game: GameId, uid: string): Promise<string>;
-  syncGame(game: GameId, options: { gamePath: string; logPath: string; url?: string }): Promise<SyncResult>;
+  syncGame(game: GameId, options: { gamePath: string; logPath: string; url?: string; mode?: SyncMode; checkpoints?: SyncCheckpoints }): Promise<SyncResult>;
   cancelSync(): Promise<void>;
   importLegacyData(): Promise<boolean>;
   fpsStatus(): Promise<FpsStatus>;

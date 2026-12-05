@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, Check, CircleHelp, Clock3, Database, FolderOpen, Gamepad2, House, Layers3, List, LoaderCircle, Minus, Monitor, MoreHorizontal, Search, Settings2, ShieldCheck, Sparkles, Star, Trash2, WandSparkles, Wrench, X, Maximize2, ExternalLink, RefreshCw } from 'lucide-react';
 import { DEFAULT_SETTINGS, categories, emptyState, exportRecords, exportRecordsFileName, fromApiRecords, getAvatarUrl, importRecords, mergeAccounts } from './core';
-import type { Account, AppSettings, AppState, BannerCategory, BannerStats, FiveStarPull, FpsStatus, GameId, WishRecord } from './core/types';
+import type { Account, AppSettings, AppState, BannerCategory, BannerStats, FiveStarPull, FpsStatus, GameId, SyncMode, WishRecord } from './core/types';
+import { syncCheckpoints } from './core/syncCheckpoints';
 import { download, loadState, saveState, validateLoadedState } from './storage';
 import AppearancePanel from './AppearancePanel';
 import BannerSettings from './BannerSettings';
@@ -103,6 +104,7 @@ export default function App() {
   const [view, setView] = useState<'five' | 'all'>('five');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [syncMode, setSyncMode] = useState<SyncMode>('incremental');
   const [syncUrl, setSyncUrl] = useState('');
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncSaving, setSyncSaving] = useState(false);
@@ -350,7 +352,16 @@ export default function App() {
     syncCompletion.current = new Promise(resolve => { finish = resolve; });
     setSyncBusy(true); setSyncProgress('正在查找游戏日志与抽卡页面缓存…');
     try {
-      const result = await window.desktop.syncGame(game, { gamePath: state.settings.gamePaths[game], logPath: state.settings.logPaths[game], url: syncUrl.trim() || undefined });
+      const result = await window.desktop.syncGame(game, {
+        gamePath: state.settings.gamePaths[game], logPath: state.settings.logPaths[game],
+        url: syncUrl.trim() || undefined, mode: syncMode,
+        ...(syncMode === 'incremental' ? { checkpoints: syncCheckpoints(state.accounts, game) } : {}),
+      });
+      if (syncMode === 'incremental' && result.uid && !result.records.length) {
+        setSyncOpen(false); setSyncUrl('');
+        toast('差分读取完成，没有新的抽卡记录。', 'success');
+        return;
+      }
       syncSavePhase.current = true; setSyncSaving(true); setSyncProgress('记录读取完成，正在保存…');
       const updatedAt = new Date().toISOString();
       const incoming = fromApiRecords(game, result.records).map(account => ({ ...account, updatedAt }));
@@ -485,7 +496,7 @@ export default function App() {
             <div className="account-select"><img className="small-game-symbol" src={GAMES[game].icon} alt="" /><strong>{GAMES[game].name}</strong>{account ? <Select label="选择账号" value={account.uid} options={accounts.map(a => ({ value: a.uid, label: `UID ${a.uid}${state.settings.accountNames?.[`${a.game}:${a.uid}`] ? `  ${state.settings.accountNames[`${a.game}:${a.uid}`]}` : ''}` }))} onChange={value => { setAccountId(value); setTablePage(1); setFivePage(1); }} /> : <span className="muted">等待导入账号</span>}</div>
             <span className="sync-time"><Clock3 size={13} />{account?.updatedAt ? `更新于 ${new Date(account.updatedAt).toLocaleString('zh-CN', { hour12: false })}` : '尚未同步'}</span>
           </div>
-          <div className="header-actions"><button className="secondary-button" onClick={onImport} disabled={actionBusy || syncBusy || loadError}><ArrowDownToLine size={16} />导入</button><button className="secondary-button" onClick={() => onExport('current')} disabled={actionBusy}><ArrowUpFromLine size={16} />导出</button><button className="primary-button" onClick={() => setSyncOpen(true)} disabled={syncBusy || loadError}>{syncBusy ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />}读取游戏记录</button></div>
+          <div className="header-actions"><button className="secondary-button" onClick={onImport} disabled={actionBusy || syncBusy || loadError}><ArrowDownToLine size={16} />导入</button><button className="secondary-button" onClick={() => onExport('current')} disabled={actionBusy}><ArrowUpFromLine size={16} />导出</button><button className="primary-button" onClick={() => { setSyncMode('incremental'); setSyncOpen(true); }} disabled={syncBusy || loadError}>{syncBusy ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />}读取游戏记录</button></div>
         </header>
         {loadError && <div className="error-banner">本地档案读取异常，已暂停保存。请通过数据目录备份并恢复原始文件。</div>}
         <div className="summary-grid"><div className="summary-card"><div className="stat-label">累计抽卡<Layers3 size={17} /></div><div className="stat-value">{records.length.toLocaleString()}<span>抽</span></div></div><div className="summary-card"><div className="stat-label">五星邂逅<Star size={17} /></div><div className="stat-value gold">{totalFive}<span>次</span></div></div><div className="summary-card"><div className="stat-label">平均出金<Sparkles size={17} /></div><div className="stat-value">{stats.averagePity === null ? '—' : stats.averagePity.toFixed(1)}<span>抽</span></div></div><div className="summary-card"><div className="stat-label pity-label"><span>当前卡池已垫</span><PityIndicator status={stats.nextGuarantee} weapon={category.kind === 'weapon' && game === 'genshin'} /></div><div className="stat-value mint">{stats.currentPityPartial || (stats.fiveCount === 0 && stats.total > 0) ? '≥' : ''}{stats.currentPity}<span>/ {category.pity}</span></div><div className="stat-foot"><Progress value={stats.currentPity} max={category.pity} /></div></div></div>
@@ -514,7 +525,15 @@ export default function App() {
     {appearanceOpen && <AppearancePanel settings={state.settings} imageUrl={backgroundImageUrl} showFirstLaunchRecommendation={showFirstLaunchRecommendation} onSkipRecommendation={skipFirstLaunchRecommendation} onChange={patchSettings} onChooseImage={() => chooseImage()} onRecommend={openExternal} onClose={closeAppearance} />}
     <input ref={inputRef} className="hidden" type="file" accept=".json,application/json" onChange={async e => { const file = e.target.files?.[0]; if (file) try { if (file.size > 100 * 1024 * 1024) throw new Error('文件超过 100 MB。'); await mergeImport(await file.text(), file.name); } catch (error) { toast(errorText(error), 'error'); } e.target.value = ''; }} />
     <input ref={imageRef} className="hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 2 * 1024 * 1024) { toast('浏览器预览的背景图片请小于 2 MB；桌面版支持 10 MB。', 'error'); return; } const reader = new FileReader(); reader.onload = () => patchSettings({ background: String(reader.result) }); reader.readAsDataURL(file); e.target.value = ''; }} />
-    {syncOpen && <div className="modal-backdrop" onClick={() => { if (!syncBusy) { setSyncOpen(false); setSyncUrl(''); } }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="sync-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" disabled={syncBusy} aria-label="关闭读取窗口" onClick={() => { setSyncOpen(false); setSyncUrl(''); }}><X size={18} /></button><div className="sync-heading"><div className="modal-symbol"><RefreshCw size={25} /></div><h2 id="sync-title">读取{GAMES[game].name}记录</h2></div><p>先在游戏中打开{game === 'genshin' ? '祈愿' : '跃迁'}历史页面，再点击开始读取。工具将从日志与缓存查找查询地址，并同步所有星级的记录。</p><label className="url-label">手动查询地址 <span>可选</span><textarea disabled={syncBusy} rows={3} value={syncUrl} onChange={e => setSyncUrl(e.target.value)} placeholder="自动读取失败时，可粘贴官方抽卡记录 URL（含 authkey）。" /></label><div className="settings-note"><ShieldCheck size={14} /><p>查询地址只用于本次请求，不会写入档案或日志。请勿把包含 authkey 的地址分享给他人。</p></div>{syncBusy && <div className="sync-progress"><LoaderCircle className="spin" size={15} />{syncProgress}</div>}<button className="primary-button sync-start" disabled={syncBusy} onClick={sync}>{syncBusy ? <LoaderCircle className="spin" size={17} /> : <RefreshCw size={17} />}{syncSaving ? '正在保存…' : syncBusy ? '正在同步…' : '开始读取'}</button>{syncBusy && <button className="secondary-button sync-cancel" disabled={cancelBusy || syncSaving} onClick={cancelSync}>{syncSaving ? '保存中，暂不可取消' : cancelBusy ? '正在取消…' : '取消同步，保留原记录'}</button>}</section></div>}
+    {syncOpen && <div className="modal-backdrop" onClick={() => { if (!syncBusy) { setSyncOpen(false); setSyncUrl(''); } }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="sync-title" onClick={e => e.stopPropagation()}><button className="modal-close icon-button" disabled={syncBusy} aria-label="关闭读取窗口" onClick={() => { setSyncOpen(false); setSyncUrl(''); }}><X size={18} /></button><div className="sync-heading"><div className="modal-symbol"><RefreshCw size={25} /></div><h2 id="sync-title">读取{GAMES[game].name}记录</h2></div><p>先在游戏中打开{game === 'genshin' ? '祈愿' : '跃迁'}历史页面，再点击开始读取。工具将从日志与缓存查找查询地址，并同步所有星级的记录。</p>
+      <label className="url-label sync-mode">读取方式
+        <select value={syncMode} disabled={syncBusy} onChange={e => setSyncMode(e.target.value === 'full' ? 'full' : 'incremental')}>
+          <option value="incremental">差分读取</option>
+          <option value="full">读取全部</option>
+        </select>
+      </label>
+      <p className="sync-mode-hint">{syncMode === 'incremental' ? '各卡池读到本地最新记录后停止。首次读取会获取全部可查询记录。' : '重新读取游戏接口当前可查询的所有记录，可用于补齐遗漏。'}</p>
+      <label className="url-label">手动查询地址 <span>可选</span><textarea disabled={syncBusy} rows={3} value={syncUrl} onChange={e => setSyncUrl(e.target.value)} placeholder="自动读取失败时，可粘贴官方抽卡记录 URL（含 authkey）。" /></label><div className="settings-note"><ShieldCheck size={14} /><p>查询地址只用于本次请求，不会写入档案或日志。请勿把包含 authkey 的地址分享给他人。</p></div>{syncBusy && <div className="sync-progress"><LoaderCircle className="spin" size={15} />{syncProgress}</div>}<button className="primary-button sync-start" disabled={syncBusy} onClick={sync}>{syncBusy ? <LoaderCircle className="spin" size={17} /> : <RefreshCw size={17} />}{syncSaving ? '正在保存…' : syncBusy ? '正在同步…' : '开始读取'}</button>{syncBusy && <button className="secondary-button sync-cancel" disabled={cancelBusy || syncSaving} onClick={cancelSync}>{syncSaving ? '保存中，暂不可取消' : cancelBusy ? '正在取消…' : '取消同步，保留原记录'}</button>}</section></div>}
     {notice && <div className={`toast ${notice.kind}`} role="status">{notice.kind === 'success' ? <Check size={17} /> : <CircleHelp size={17} />}<span>{notice.text}</span><button className="icon-button" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={14} /></button></div>}
   </div></>;
 }
