@@ -667,7 +667,7 @@ export function getCatalogItems(game: GameId): CatalogItem[] { return [...byId[g
 /** Exact name lookup is a fallback only when it uniquely identifies an item. */
 export function lookupItem(game: GameId, itemId: string, name?: string): CatalogItem | undefined {
   const item = getCatalogItem(game, itemId);
-  if (item) return item;
+  if (itemId) return item;
   const candidates = name ? byName[game].get(name.trim()) : undefined;
   return candidates?.length === 1 ? candidates[0] : undefined;
 }

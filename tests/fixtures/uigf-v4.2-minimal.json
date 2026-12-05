@@ -1,0 +1,38 @@
+{
+  "info": {
+    "version": "v4.2",
+    "export_timestamp": 1,
+    "export_app": "Synthetic fixture",
+    "export_app_version": "1"
+  },
+  "hk4e": [
+    {
+      "uid": "1",
+      "timezone": 8,
+      "list": [
+        {
+          "gacha_type": "400",
+          "uigf_gacha_type": "301",
+          "item_id": "99999999",
+          "time": "2024-02-29 23:59:59",
+          "id": "9999999999999999999"
+        }
+      ]
+    }
+  ],
+  "hkrpg": [
+    {
+      "uid": "1",
+      "timezone": -5,
+      "list": [
+        {
+          "gacha_type": "21",
+          "gacha_id": "00123",
+          "item_id": "99999999",
+          "time": "2024-02-29 23:59:59",
+          "id": "9999999999999999999"
+        }
+      ]
+    }
+  ]
+}

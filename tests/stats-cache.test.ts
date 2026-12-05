@@ -66,3 +66,18 @@ test('game, UID and timezone are isolated, settings edits hit, and stale automat
   assert.equal(cache.get('starrail', 'A', rows, -5).categories.get('character')!.stats.nextGuarantee, 'unknown');
   assert.equal(cache.get('starrail', 'A', rows, 8), a);
 });
+
+test('未知星级保留在全部记录中，打断保底区间且不进入平均值', () => {
+  const rows = syntheticRecords('starrail', 5).map((row, i) => ({
+    ...row, gachaType: '11', rank: ([3, null, 4, 5, null] as const)[i], isUp: true,
+  }));
+  const view = new StatsCache().get('starrail', rows[0].uid, rows).categories.get('character')!;
+  assert.equal(view.byRank.all.length, 5);
+  assert.deepEqual([view.stats.threeCount, view.stats.fourCount, view.stats.fiveCount], [1, 1, 1]);
+  assert.equal(view.stats.averagePity, null);
+  assert.ok(view.stats.fiveStars[0].partial);
+  assert.equal(view.stats.fiveStars[0].pity, 2);
+  assert.equal(view.stats.currentPity, 0);
+  assert.equal(view.stats.currentPityPartial, true);
+  assert.equal(view.stats.nextGuarantee, 'unknown');
+});

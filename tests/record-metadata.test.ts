@@ -125,3 +125,16 @@ test('recovering an ID retains name-keyed custom avatars and respects an existin
   assert.equal(state.settings.avatarOverrides['genshin:10000136'], undefined);
   assert.equal(completeRecordMetadata(updated), updated);
 });
+
+test('未知星级按游戏和确切 ID 在更新后恢复；冲突证据保留未知', () => {
+  const state = stateWithMissingMetadata();
+  const record = state.accounts[1].records.find(row => row.gachaType === '11')!;
+  Object.assign(record, { itemId: '1999', rank: null, itemType: '未知', name: '未知物品 #1999' });
+  const updated = autoCalibrate(validateLoadedState(JSON.parse(JSON.stringify(state))));
+  const recovered = updated.accounts[1].records.find(row => row.id === record.id)!;
+  assert.deepEqual([recovered.rank, recovered.name, recovered.itemType], [5, '合成新角色', '角色']);
+  assert.equal(calculateStats([recovered], categories('starrail')[0]).fiveCount, 1);
+  const banner = state.bannerLibrary!.network.find(row => row.game === 'starrail' && row.gachaType === '11')!;
+  banner.publicData!.featured.fourStar = banner.publicData!.featured.fiveStar;
+  assert.equal(completeRecordMetadata(state).accounts[1].records.find(row => row.id === record.id)!.rank, null);
+});

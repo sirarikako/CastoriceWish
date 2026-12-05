@@ -398,8 +398,18 @@ pub fn validate_state(input: Value) -> AppResult<Value> {
         let mut records = Vec::new();
         for row in rows {
             let record = object(row)?;
-            let rank = row["rank"].as_f64().ok_or("星级无效。")?;
-            if row["game"] != game || row["uid"] != uid || ![3.0, 4.0, 5.0].contains(&rank) {
+            let rank = match record.get("rank") {
+                Some(Value::Null) => None,
+                Some(value) => {
+                    let rank = value.as_f64().ok_or("星级无效。")?;
+                    if ![3.0, 4.0, 5.0].contains(&rank) {
+                        return Err("星级无效。".into());
+                    }
+                    Some(rank as u8)
+                }
+                None => return Err("星级无效。".into()),
+            };
+            if row["game"] != game || row["uid"] != uid {
                 return Err("抽卡记录与账号不匹配。".into());
             }
             let id = text(&row["id"], 19, false)?;
@@ -408,12 +418,12 @@ pub fn validate_state(input: Value) -> AppResult<Value> {
             }
             let mut clean = json!({"id":id,"game":game,"uid":uid,"gachaType":choice(&row["gachaType"],types)?,
                 "itemId":text(&row["itemId"],80,true)?,"name":text(&row["name"],200,true)?,
-                "itemType":text(&row["itemType"],80,true)?,"rank":rank as u8,"time":calendar(&row["time"])?});
+                "itemType":text(&row["itemType"],80,true)?,"rank":rank,"time":calendar(&row["time"])?});
             if let Some(v) = record.get("isUp") {
                 clean["isUp"] = json!(boolean(v)?);
             }
             if let Some(v) = record.get("autoUp") {
-                if rank != 5.0 {
+                if rank != Some(5) {
                     return Err("仅五星记录可保存自动 UP 判定。".into());
                 }
                 clean["autoUp"] = auto_up(v)?;
@@ -1104,6 +1114,28 @@ mod tests {
             .file_name()
             .to_string_lossy()
             .starts_with("state.corrupt-")));
+    }
+    #[tokio::test]
+    async fn restores_unknown_rank_from_a_saved_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path().into());
+        let mut state = sample();
+        state["accounts"][0]["records"][0]["rank"] = Value::Null;
+        store.save(state.clone()).await.unwrap();
+        let mut next = state;
+        next["settings"]["appName"] = json!("After backup");
+        store.save(next).await.unwrap();
+
+        fs::write(dir.path().join("state.json"), b"broken").unwrap();
+        let restarted = Store::new(dir.path().into());
+        let restored = restarted.load().await.unwrap().unwrap();
+        let row = &restored["accounts"][0]["records"][0];
+        assert_eq!(row["id"], "9223372036854775807");
+        assert_eq!(row.get("rank"), Some(&Value::Null));
+        assert_eq!(
+            read_state(&dir.path().join("state.json")).unwrap(),
+            restored
+        );
     }
     #[tokio::test]
     async fn double_damage_blocks_overwrite_even_without_load() {
